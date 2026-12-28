@@ -85,7 +85,7 @@ const Objetos = c => {
     const oc = [...de(k).map(d => [d.y, pie(d)]), ...T.de(k).map(t => { const q = T.caja([t]); return [q.y, q.y2]; })], ran = document.createRange(), w_ = document.createTreeWalker($('.ed', b), 4);
     while (w_.nextNode()) { const m = w_.currentNode; for (const x of m.data.matchAll(/[^\n]+/g)) { ran.setStart(m, x.index); ran.setEnd(m, x.index + x[0].length); const q = ran.getBoundingClientRect(); oc.push([(q.top - r.top) / z, (q.bottom - r.top) / z]); } }
     let y = ini; oc.sort((p, q) => p[0] - q[0]).forEach(([p, q]) => { if (p < y + h + 12 && q > y - 6) y = q + 12; });
-    c.fijar(k); return { b: k, x: Math.max(0, (T.anchoDe(b) - w) / 2), y: Math.round(y), w, lectio: L.id };
+    c.fijar(k); return { b: k, x: Math.max(0, (T.renglon(b) - w) / 2), y: Math.round(y), w, lectio: L.id };
   }
   // ----- texto suelto: nace donde ella toca y se borra solo si queda vacío -----
   const nuevas = new Set(); let pinta = {};
@@ -95,7 +95,7 @@ const Objetos = c => {
     const ya = document.activeElement?.closest('.obj.libre'); if (ya) estiloDe(ya.dataset.id);   // sigue con la misma letra, tamaño y color
     const k = clave(b), an = T.anchoDe(b), p = pinta.p || 17, r = p > 20 ? p * 1.35 : 26; c.fijar(k);
     const id = id_(), X = Math.round(Math.max(0, Math.min(x - 7, an - 70))); nuevas.add(id);
-    store.set(id, { t: 'caja', l: 1, b: k, x: X, y: Math.max(0, Math.round(y - 4 - r / 2)), w: 30, m: Math.round(an - X), runs: [], texto: '', lectio: L.id }); pintar(k, b);
+    store.set(id, { t: 'caja', l: 1, b: k, x: X, y: Math.max(0, Math.round(y - 4 - r / 2)), w: 30, m: Math.round((X < T.renglon(b) - 70 ? T.renglon(b) : an) - X), runs: [], texto: '', lectio: L.id }); pintar(k, b);
     const t = $('.txt', nodos.get(id)); marcar(null); if (Object.keys(pinta).length) c.ver(t, [{ ...pinta, t: '\u200b' }]); t.focus({ preventScroll: true }); getSelection().selectAllChildren(t); getSelection().collapseToEnd();
   }
   function soltarLibre(id) {

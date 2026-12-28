@@ -109,12 +109,12 @@ const foto = k => k.startsWith('ink:') ? T.de(k.slice(4)) : k.startsWith('doc:')
 const sinCola = rs => { rs = rs.map(x => ({ ...x, t: x.t.replaceAll('\u200b', '') })).filter(x => x.t); while (rs.length && !(rs.at(-1).t = rs.at(-1).t.replace(/\n+$/, ''))) rs.pop(); return rs; };
 const guardarEd = (k, rs = foto(k)) => { clearTimeout(relojes[k]); relojes[k] = 0;
   if (!EDS[k]) { const d = store.get(k); return d && guardar(k, { ...d, runs: rs, texto: texto(rs) }); }
-  const d = store.get(EDS[k]), al = d?.al, b = host(k).closest('.pag'), an = d && conDibujo(b) ? d.an || 240 : T.anchoDe(b);
+  const d = store.get(EDS[k]), al = d?.al, b = host(k).closest('.pag'), an = d && conDibujo(b) ? d.an || 240 : T.renglon(b);
   guardar(EDS[k], texto(rs).trim() ? { runs: rs, lectio: L.id, ...(al ? { al } : {}), ...(an > 240 && !b.classList.contains('ancha') ? { an } : {}) } : null); };
 // Ancho de los renglones en una hoja: libre si solo hay texto; fijo si hay algo dibujado o pegado, para que nada quede corrido.
 const conDibujo = b => T.de(b.dataset.ink).length || O.de(b.dataset.ink).length, hojaDoc = b => EDS[b.querySelector('.ed').id];
 const anchoTexto = b => { const d = store.get(hojaDoc(b)); return d && conDibujo(b) ? d.an || 240 : 0; };
-function fijarAncho(k) { const b = $(`.pag[data-ink="${CSS.escape(k)}"]`); if (!b || b.classList.contains('ancha') || conDibujo(b)) return; const id = hojaDoc(b), d = store.get(id), an = T.anchoDe(b); if (d && (d.an || 240) !== an) guardar(id, { ...d, an }); }
+function fijarAncho(k) { const b = $(`.pag[data-ink="${CSS.escape(k)}"]`); if (!b || b.classList.contains('ancha') || conDibujo(b)) return; const id = hojaDoc(b), d = store.get(id), an = T.renglon(b); if (d && (d.an || 240) !== an) guardar(id, { ...d, an }); }
 const recordar = xs => { undo.push(xs); if (undo.length > 200) undo.shift(); redo = []; grises(); };
 const grises = () => [['undo', undo], ['redo', redo]].forEach(([o, x]) => $(`.f2 [data-op=${o}]`).classList.toggle('gris', !x.length));
 function volverA(de, a) {
@@ -484,9 +484,10 @@ const altos = new Map(), mira = new ResizeObserver(() => HOJAS.forEach(s => {
   const h = p.offsetHeight, d = h - (altos.get(s) || 0); if (d) { altos.set(s, h); s.scrollTop += d; s.style.scrollPaddingTop = h + 'px'; }
 }));
 mira.observe($('main')); HOJAS.forEach(s => { mira.observe(s); const p = s.querySelector('.panel'); if (p) mira.observe(p); });
+let C = null;   // las columnas, ver columnas.js
 const vaciarEds = () => { [...esperan.keys()].forEach(bajar); Object.keys(relojes).forEach(k => { if (relojes[k]) guardarEd(k); }); };
 addEventListener('pagehide', vaciarEds); document.addEventListener('visibilitychange', () => { if (document.hidden) vaciarEds(); });
-$('#tabs').onclick = e => { const t = e.target.dataset.t; if (!t) return; document.body.dataset.tab = t; $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); };
+$('#tabs').onclick = e => { const t = e.target.dataset.t; if (!t) return; C?.abrir(t); document.body.dataset.tab = t; $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); };
 
 // ---------- elegir la lectio ----------
 const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
@@ -508,7 +509,7 @@ function abrir(l) {
   B.cerrar(); if (!l || l.id === L.id) return; if (O.grabando()) return avisar('Primero detené la grabación');
   document.activeElement?.blur(); vaciarEds(); T.soltar(); T.vaciar(); soltar(); G.cerrar();   // todo lo pendiente se guarda antes de cambiar
   cargarLectio(l); try { localStorage.setItem(ULTIMA, l.id); } catch {}
-  T.lectio(L.id); grises(); pintar(); pintarUni(); ['main', '#izq', '#centro', '#der'].forEach(s => $(s).scrollTo(0, 0));
+  C.olvidar(); T.lectio(L.id); grises(); pintar(); pintarUni(); ['main', '#izq', '#centro', '#der'].forEach(s => $(s).scrollTo(0, 0));
 }
 
 function guardarCita(titulo, t, v) {
@@ -525,5 +526,6 @@ $('#bio').onclick = $('#tit').onclick = abrirBio;
 $('#icono').onclick = () => { const [f, t, d, u] = L.icono; G.notita($('#icono'), t, el('img', { src: f, alt: t }), el('small', {}, d + ' ', el('a', { href: u, target: '_blank', rel: 'noopener', textContent: 'Wikimedia Commons' }))); };
 P.iniciar({ avisar, recordar, listo: () => listo }, O);
 T.iniciar({ alPintar: (k, b) => { O.pintar(k, b); P.alPintar(k); }, fondo: O.fondo, texto: anchoTexto, fijar: fijarAncho, ancho: k => Math.max(0, ...O.de(k).map(d => d.x + d.w)), ultimo: O.ultimo, aTexto: O.aTexto, espacio, editables, contexto: mostrarQue, $, $$, store, guardar, local, recordar, avisar, soltar, listo: () => listo, lectio: L.id });
+C = Columnas({ $, T });
 pintar(); pintarUni(); cargar();
 }
