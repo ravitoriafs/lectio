@@ -61,7 +61,7 @@ const Griego = c => {
       if (ps.length > 1) d.append(el('p', { className: 'gr', textContent: fin(f) }));
       const cabeza = L.replace(/ \(.*/, ''); if (norma(cabeza) !== f) d.append(el('p', { className: 'viene' }, 'Viene de ', el('span', { className: 'gr', textContent: cabeza }), ' (' + decir(cabeza) + ')'));
       const vt = lista(f + 'at', 'En el Antiguo Testamento griego', nat, at.map(r => [r, f]), nat > at.length ? 'Son demasiadas para listarlas.' : ''), nv = lista(f + 'nt', 'En el Nuevo Testamento', (formas[f] || []).length, nt.map(r => [r, f]));
-      d.append(el('h4', { textContent: 'Esta misma forma' }), ...(/^(sal|eclo)/.test(ahora.k) ? [vt, nv] : [nv, vt]), el('h4', { textContent: 'La misma palabra en otras formas' }), lista(f + 'ot', 'En el Nuevo Testamento', otras.length, otras));
+      d.append(el('h4', { textContent: 'Esta misma forma' }), ...(/^(sal|eclo|is|dt|1sam|job)/.test(ahora.k) ? [vt, nv] : [nv, vt]), el('h4', { textContent: 'La misma palabra en otras formas' }), lista(f + 'ot', 'En el Nuevo Testamento', otras.length, otras));
       if (num) d.append(el('a', { href: `https://biblehub.com/greek/${num}.htm`, target: '_blank', rel: 'noopener', textContent: 'Ver en Bible Hub ›' }));
     });
     return d;

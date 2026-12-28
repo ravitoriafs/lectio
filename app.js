@@ -488,8 +488,8 @@ $('#tabs').onclick = e => { const t = e.target.dataset.t; if (!t) return; docume
 const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const fechaDe = l => l.cuando.split('-').reverse().join('/'), ULTIMA = 'lectio:pref-abierta';
 function indice() {                    // por fecha, con el nombre y el tiempo del domingo
-  const xs = [...LECTIOS].sort((a, b) => a.cuando < b.cuando ? 1 : -1), h = hoy(), parte = (t, ls) => ls.length ? `<p>${t}</p>` + ls.map(l => B.fila(`data-op="lectio" data-k="${l.id}"`, '', `<i>${fechaDe(l)}</i><b>${l.titulo}${l.sub ? ', ' + l.sub : ''}</b><small>Tiempo: ${l.tiempo}</small>`, l.id === L.id)).join('') : '';
-  return '<div class="indice">' + parte('Próximo domingo', xs.filter(l => l.cuando > h)) + parte('Hoy', xs.filter(l => l.cuando === h)) + parte('Lectios anteriores', xs.filter(l => l.cuando < h)) + '</div>';
+  const xs = [...LECTIOS].sort((a, b) => a.cuando < b.cuando ? 1 : -1), h = hoy(), parte = (t, ls) => ls.length ? `<p>${t}</p>` + ls.map(l => B.fila(`data-op="lectio" data-k="${l.id}"`, '', `<i>${fechaDe(l)}</i><b>${l.titulo}${l.sub ? ', ' + l.sub : ''}</b><small>Tiempo: ${l.tiempo.replace(/^Tiempo /, '')}</small>`, l.id === L.id)).join('') : '';
+  return '<div class="indice">' + parte('Próximo domingo', xs.filter(l => l.cuando > h).slice(-1)) + parte('Más adelante', xs.filter(l => l.cuando > h).reverse().slice(1)) + parte('Hoy', xs.filter(l => l.cuando === h)) + parte('Lectios anteriores', xs.filter(l => l.cuando < h)) + '</div>';
 }
 function cargarLectio(l) {
   Object.assign(L, { bio: null, icono: null }, l); orig = {}; num = {}; lectDe = {};
@@ -497,7 +497,7 @@ function cargarLectio(l) {
   abiertas.clear(); L.lecturas.forEach(x => x.abierta && abiertas.add(x.id)); desplegadas.clear();
   EDS.pi = 'pag-' + L.id + '-i'; EDS.pd = 'pag-' + L.id + '-d'; EDS.pc = 'pag-' + L.id + '-c'; sel = rango = null; undo = []; redo = [];
   const [a, m, d] = L.cuando.split('-'); $('#titulo span').textContent = 'Lectio ' + L.titulo; $('#dia').textContent = L.dia; $('#tit').textContent = L.titulo; $('#sub').textContent = L.sub; $('#sub').hidden = !L.sub;
-  $('#bio').hidden = !L.bio; $('#tit').classList.toggle('bio', !!L.bio); const ic = $('#icono'); ic.hidden = !L.icono; if (L.icono) { const i = $('img', ic); i.src = L.icono[0]; i.alt = L.icono[1]; i.style.objectPosition = L.icono[4]; }
+  $('#bio').hidden = !L.bio; $('#bio').textContent = (L.bio?.rotulo || 'Síntesis biográfica') + ' ›'; $('#tit').classList.toggle('bio', !!L.bio); const ic = $('#icono'); ic.hidden = !L.icono; if (L.icono) { const i = $('img', ic); i.src = L.icono[0]; i.alt = L.icono[1]; i.style.objectPosition = L.icono[4]; }
   $('#cuando').textContent = `${L.tiempo} · Domingo ${+d} de ${new Date(a, m - 1, d).toLocaleDateString('es', { month: 'long' })}`;
 }
 function abrir(l) {
