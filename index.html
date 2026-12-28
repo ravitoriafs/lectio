@@ -187,8 +187,8 @@ span[data-h=verde]{background:light-dark(#cdf0d3,#1f5a2e)}span[data-h=celeste]{b
 #cols{display:grid;grid-template-columns:var(--cols,1fr 1.7fr 1.1fr);flex:none;user-select:none;-webkit-user-select:none}#cols>div{display:flex;justify-content:flex-end;overflow:hidden}#cols>[data-de=centro]{background:var(--card);box-shadow:inset 1px 0 var(--line),inset -1px 0 var(--line)}
 #cols button{width:44px;height:38px;display:grid;place-items:center;padding:0;color:var(--soft);flex:none}#cols svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .tira{display:none;position:sticky;top:0;align-self:start;height:var(--vista,100vh);background:var(--perg);color:var(--soft);border-inline:1px solid var(--line);padding:14px 0}.tira span{writing-mode:vertical-rl;margin:0 auto;font:600 16px/1 var(--serif)}
-@media(min-width:700px){.sin-izq #izq,.sin-centro #centro,.sin-der #der{display:none}:is(.sin-izq .tira[data-col=izq],.sin-centro .tira[data-col=centro],.sin-der .tira[data-col=der]){display:flex;align-items:flex-start}
-main:has(#izq .vers:not(:empty)) .tira[data-col=izq]::after,main:has(#der .vers:not(:empty)) .tira[data-col=der]::after{content:"";position:absolute;top:2px;left:50%;width:7px;height:7px;margin-left:-4px;border-radius:50%;background:var(--btn)}
+@media(min-width:700px){.sin-centro #centro,.sin-der #der{display:none}:is(.sin-izq .tira[data-col=izq],.sin-centro .tira[data-col=centro],.sin-der .tira[data-col=der]){display:flex;align-items:flex-start}
+main:has(#der .vers:not(:empty)) .tira[data-col=der]::after{content:"";position:absolute;top:2px;left:50%;width:7px;height:7px;margin-left:-4px;border-radius:50%;background:var(--btn)}
 .sin-izq.sin-der #hablan{width:calc(420px*var(--z,1));max-width:100%;margin-inline:auto}body.solo #flota{margin-top:48px}}
 @media(max-width:699px){#cols{display:none}}
 /* Los pasajes y los Padres flotan sobre la hoja: al aparecer o irse, lo escrito queda quieto. */
@@ -235,7 +235,12 @@ form label{font-size:14px;font-weight:600}
 #aviso button{font-weight:600;min-height:40px;padding:0 10px}
 /* La columna izquierda y la del medio son una sola hoja que se desplaza: cada nota queda al lado de su texto. La derecha va por su cuenta. */
 @media(min-width:700px){main{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;overflow-anchor:none;touch-action:pan-x pan-y}main>:is(#izq,#centro){overflow:clip!important}#der{position:sticky;top:0;align-self:start;height:var(--vista,100vh)}body.fija main{overflow:hidden;touch-action:none}
-#izq{padding-top:calc(14.5px*var(--z,1))!important;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}#izq>*{grid-area:1/1}#izq>.panel{align-self:start}#izq>.mas{align-self:end;margin:0;bottom:50px}#izq .pag .ed{padding-bottom:260px}}
+#izq{padding-top:calc(14.5px*var(--z,1))!important;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}#izq>*{grid-area:1/1}#izq>.mas{align-self:end;margin:0;bottom:50px}#izq .pag .ed{padding-bottom:260px}
+/* Las referencias: una ventana aparte, que se mueve desde su borde de arriba y se cierra */
+#izq{z-index:3}body.sin-izq #izq{position:absolute;width:0;height:0;min-height:0!important;padding:0!important}body.sin-izq #izq>:not(.panel){display:none}
+#ventana{position:fixed;left:8px;top:150px;margin:0;width:var(--vancho,340px);padding:0 16px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 44px rgba(40,20,10,.25);max-height:calc(var(--vista,600px)*.72)}#ventana:not(:has(.vers:not(:empty))),#ventana.cerrada{display:none}#ventana .card,#ventana .pal{background:var(--bg)}
+.vcab{position:sticky;top:0;z-index:7;display:flex;align-items:center;margin:0 -16px 6px;padding:0 4px 0 16px;min-height:46px;background:var(--card);border-bottom:1px solid var(--line);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}.vcab b{flex:1;font:600 17px/1.2 var(--serif)}.vcab i{position:absolute;left:50%;top:6px;width:36px;height:4px;margin-left:-18px;border-radius:4px;background:var(--line)}.vcab button{width:44px;height:44px;font-size:24px;text-align:center;color:var(--soft)}}
+@media(max-width:699px){.vcab{display:none}}
 @media(max-width:1000px){#abajo{gap:2px}main>section{padding:14px 10px 40px}#centro{padding:0 15px}#izq h2,#der h2{font-size:20px}.card .ab{padding-left:13px}.card .c{padding:0 13px 14px}}
 @media(max-width:699px){main{grid-template-columns:minmax(0,1fr)}main>section{display:none!important;padding-inline:16px}body[data-tab=izq] #izq,body[data-tab=der] #der{display:flex!important}body[data-tab=centro] #centro{display:block!important}#titulo{font-size:16px}#barra .f1{padding-left:10px}#estado{display:none}.der>button{min-width:38px}
 #tabs{display:flex;gap:4px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}#tabs button{flex:1;min-height:44px;border-radius:12px;text-align:center;font-size:15px}#tabs [aria-pressed=true]{background:var(--bg);font-weight:600}}
@@ -254,7 +259,7 @@ form label{font-size:14px;font-weight:600}
 <div id="cols" role="toolbar" aria-label="Tamaño de las columnas"></div>
 <main>
 <section id="izq" aria-label="Pasajes relacionados">
-<div class="panel"><div class="vers" id="palabra"></div>
+<div class="panel" id="ventana"><div class="vcab"><i aria-hidden="true"></i><b>Referencias</b><button id="vcierra" aria-label="Cerrar las referencias" title="Cerrar">×</button></div><div class="vers" id="palabra"></div>
 <div class="vers" id="refs"></div></div>
 <div class="pag" data-bloque="pi"><div class="ed" id="pi" role="textbox" aria-multiline="true" aria-label="Tu hoja izquierda"></div></div>
 <div class="mas" data-lado="i"></div>
