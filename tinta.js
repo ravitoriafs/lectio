@@ -80,12 +80,13 @@ const T = (() => {
       if (elegidos.some(e => e.i === s.i)) q.forEach(x => x.classList.add('sl')); return q; }));
     A?.alPintar(k, b);
   }
+  const junto = b => varias() && !!b.closest('#izq');           // la hoja izquierda va unida a las lecturas
   let alta = 0; const pantalla = () => alta = Math.max(alta, innerHeight);
-  function crecer(b, k) { let y = 0; de(k).forEach(s => puntos(s).forEach(p => { if (p[1] > y) y = p[1]; })); y = Math.max(y, A?.fondo(k) || 0); const an = b.classList.contains('ancha'); b.style.minHeight = Math.max(an ? 420 : Math.max(900, 2.5 * pantalla()), y + (an ? 260 : Math.max(500, 2 * pantalla()))) + 'px'; }   // siempre queda hoja libre abajo
+  function crecer(b, k) { let y = 0; de(k).forEach(s => puntos(s).forEach(p => { if (p[1] > y) y = p[1]; })); y = Math.max(y, A?.fondo(k) || 0); const an = b.classList.contains('ancha') || junto(b); b.style.minHeight = Math.max(an ? 420 : Math.max(900, 2.5 * pantalla()), y + (an ? 260 : Math.max(500, 2 * pantalla()))) + 'px'; }   // siempre queda hoja libre abajo
   const glosa = (b, k) => { b.classList.toggle('glosa', !!k); if (k) { b.dataset.ink = k; pintar(k, b); medir(); } else b.removeAttribute('data-ink'); };   // lo dibujado sobre los pasajes y los Padres de un versículo
   const bloque = (b, k) => { b.dataset.ink = k; pintar(k, b); };
   const pintarTodo = () => document.querySelectorAll('[data-ink]').forEach(b => pintar(b.dataset.ink, b));
-  const escala = b => b.classList.contains('mano') ? b.getBoundingClientRect().width / ANCHO_NOTA : b.classList.contains('glosa') ? base(b.closest('section')) : b.classList.contains('pag') ? b.getBoundingClientRect().width / anchoDe(b) : zoom;
+  const escala = b => b.classList.contains('mano') ? b.getBoundingClientRect().width / ANCHO_NOTA : b.classList.contains('glosa') ? base(b.closest('section')) * veces(b.closest('section')) : b.classList.contains('pag') ? b.getBoundingClientRect().width / anchoDe(b) : zoom;
   function medir() {                       // las notas a mano se agrandan o achican enteras con la columna
     document.querySelectorAll('.glosa').forEach(b => b.querySelector(':scope>.ink>g')?.setAttribute('transform', `scale(${base(b.closest('section'))})`));
     document.querySelectorAll('.mano').forEach(b => { const s = b.offsetWidth / ANCHO_NOTA; if (!s) return; b.style.height = b.dataset.alto * s + 'px'; b.style.backgroundSize = `100% ${34 * s}px`; b.style.backgroundPosition = `0 ${33 * s}px`; b.querySelector('.ink>g').setAttribute('transform', `scale(${s})`); });
@@ -94,18 +95,37 @@ const T = (() => {
   const varias = () => A && A.$('main').clientWidth >= 700, PARTES = { izq: 1, centro: 1.7, der: 1.1 };
   // Cuánto se agranda una hoja de los costados con las letras al 100 %. Si la columna del medio se angosta, la hoja gana lugar en vez de agrandarse.
   function base(c) { const e = getComputedStyle(c), w = varias() ? A.$('main').clientWidth * PARTES[c.id] / 3.8 - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight) : util(c); return Math.min(w, util(c) || w) / ANCHO_PAG; }
+  // Columnas minimizadas: las que quedan se agrandan hasta una vez y media, y si sobra lugar la hoja gana papel a la derecha.
+  let altoC = 0; const TIRA = 44, MAXIMO = 1.5, cerradas = () => varias() ? pref.cols || [] : [];
+  function normal(c) {                     // el ancho útil que tendría con las tres columnas abiertas
+    const e = getComputedStyle(c), M = A.$('main').clientWidth, t = pref.tam, q = getComputedStyle(A.$('#centro')), pad = parseFloat(q.paddingLeft) + parseFloat(q.paddingRight);
+    return (t < 1 ? (M - Math.round((M * 1.7 / 3.8 - pad) * t + pad)) / 2.1 : M / (2.1 + 1.7 * t)) * PARTES[c.id] - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight);
+  }
+  const aumento = () => { const M = A.$('main').clientWidth, t = pref.tam, q = getComputedStyle(A.$('#centro')), pad = parseFloat(q.paddingLeft) + parseFloat(q.paddingRight); return Math.min(1.5, (t < 1 ? Math.round((M * 1.7 / 3.8 - pad) * t + pad) - pad : Math.round(M * 1.7 * t / (2.1 + 1.7 * t)) - pad) / ANCHO); };
+  const veces = c => cerradas().length && c.id !== 'centro' && util(c) > 0 ? Math.min(MAXIMO, Math.max(1, util(c) / normal(c))) : 1;
+  const renglon = b => +b.dataset.re || anchoDe(b);   // hasta dónde llega el renglón: no cambia al maximizar
+  function columnas(cs) { pref.cols = cs; guardarPref(); ajustar(); }
   function hoja(b) {
     const c = b.parentNode, w = util(c), ancha = b.classList.contains('ancha'); if (w <= 0) return;
-    if (ancha) { b.style.zoom = varias() ? Math.min(1.5, util(b.closest('section')) / ANCHO) : Math.min(1.5, w / ANCHO) * Math.min(1, pref.tam); return; }
-    const k = b.dataset.ink, t = A.texto(b), pide = Math.max(ANCHO_PAG, t || 0, ...de(k).filter(s => !s.u).flatMap(s => puntos(s).map(p => Math.min(p[0] - 20, 700))), A.ancho(k)), an = Math.round(Math.max(pide, w / base(c)));
-    b.dataset.an = an; b.style.width = an + 'px'; b.style.zoom = w / an; b.querySelector('.ed').style.width = t ? t + 'px' : '';   // con algo dibujado, los renglones no se mueven
+    if (ancha) { b.style.zoom = varias() ? zoom : Math.min(1.5, w / ANCHO) * Math.min(1, pref.tam); return; }
+    const k = b.dataset.ink, t = A.texto(b), v = veces(c), wN = cerradas().length ? normal(c) : w, uno = Math.max(ANCHO_PAG, t || 0, ...de(k).filter(s => !s.u).flatMap(s => puntos(s).map(p => Math.min(p[0] - 20, 700))), A.ancho(k)),
+      zN = cerradas().length ? aumento() : zoom, re = junto(b) && uno * zN <= wN + 8 ? Math.max(uno, Math.floor(wN / zN)) : Math.round(Math.max(uno, wN / base(c))),   // el renglón de siempre, con las tres columnas abiertas
+      une = junto(b) && !cerradas().includes('centro') && re * zoom <= w + 8, an = une ? Math.max(re, Math.floor(w / zoom)) : Math.max(re, Math.round(w * re / wN / v));
+    b.dataset.an = an; b.dataset.re = re; b.style.width = an + 'px'; b.style.zoom = une ? zoom : w / an;   // unida: el mismo aumento que las lecturas, así cada nota sigue a la altura de su texto
+    b.querySelector('.ed').style.width = t ? t + 'px' : an > re ? re + 'px' : '';   // con algo dibujado, los renglones no se mueven
   }
   function ajustar() {                     // la hoja siempre mide 420: así los renglones no cambian al girar la tablet
-    const m = A.$('main'), v = varias(), tam = Math.min(1, pref.tam), pad = v ? A.$('#centro').clientWidth - util(A.$('#centro')) : 0;
-    m.style.setProperty('--c', v && tam < 1 ? Math.round((m.clientWidth * 1.7 / 3.8 - pad) * tam + pad) + 'px' : (1.7 * Math.max(1, pref.tam)).toFixed(2) + 'fr'); m.style.setProperty('--tam', tam);
+    const m = A.$('main'), v = varias(), tam = Math.min(1, pref.tam), pad = v ? A.$('#centro').clientWidth - util(A.$('#centro')) : 0, cs = cerradas(), ab = Object.keys(PARTES).filter(x => !cs.includes(x)), sola = v && ab.join() === 'centro';
+    const M = m.clientWidth - TIRA * cs.length, suma = ab.reduce((n, x) => n + PARTES[x], 0); ['izq', 'centro', 'der'].forEach(x => document.body.classList.toggle('sin-' + x, cs.includes(x)));
+    m.style.setProperty('--c', v && tam < 1 ? Math.round((M * 1.7 / suma - pad) * tam + pad) + 'px' : (1.7 * Math.max(1, pref.tam)).toFixed(2) + 'fr'); m.style.setProperty('--tam', tam);
+    const an = { izq: 'minmax(0,1fr)', centro: sola ? 'minmax(0,1fr)' : `minmax(0,${m.style.getPropertyValue('--c')})`, der: 'minmax(0,1.1fr)' }; document.body.style.setProperty('--cols', Object.keys(an).map(x => cs.includes(x) ? TIRA + 'px' : an[x]).join(' '));
     const c = document.querySelector('#centro'), e = getComputedStyle(c), w = c.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight);
-    if (w > 0) { zoom = Math.min(1.5, w / ANCHO) * (v ? 1 : tam); document.querySelector('#hoja').style.zoom = zoom; m.style.setProperty('--z', zoom); }
-    document.querySelectorAll('.pag').forEach(hoja); medir();
+    if (w > 0) { zoom = sola ? Math.min(w / ANCHO, 1.5 * pref.tam) : Math.min(1.5, w / ANCHO) * (v ? 1 : tam); document.querySelector('#hoja').style.zoom = zoom; m.style.setProperty('--z', zoom); }
+    else if (v) zoom = aumento();
+    document.querySelectorAll('.pag').forEach(hoja); const pi = document.querySelector('#izq .pag'), si = pi.parentNode, solaI = v && w <= 0 && pi.offsetWidth;
+    if (w > 0) altoC = c.offsetHeight / zoom; if (solaI) m.style.setProperty('--z', pi.style.zoom); si.style.minHeight = solaI ? Math.max(3 * m.clientHeight, altoC * pi.style.zoom) + 'px' : '';   // sin las lecturas, la izquierda sigue igual de larga
+    document.querySelector('#cols').style.paddingRight = m.offsetWidth - m.clientWidth + 'px';
+    document.querySelectorAll('.vers').forEach(x => { const s = x.closest('section'), k = veces(s), z = Math.min(1, Math.max(.7, pref.tam)); x.style.zoom = z * k; x.style.width = k > 1 ? normal(s) / z + 'px' : ''; }); medir();
   }
 
   // ----- guardado: hasta 60 KB por documento -----
@@ -329,7 +349,6 @@ const T = (() => {
   // ----- barra -----
   function abrir(si) { A.$('#panel').hidden = !si; A.$('#puntos').setAttribute('aria-expanded', si); }
   function aspecto() {
-    document.querySelectorAll('.vers').forEach(v => { v.style.zoom = Math.min(1, Math.max(.7, pref.tam)); });
     A.$('#tam').textContent = Math.round(pref.tam * 100) + ' %';
     document.documentElement.dataset.tema = pref.tema; A.$$('[data-tema]', A.$('#tema')).forEach(b => b.setAttribute('aria-pressed', b.dataset.tema === pref.tema)); ajustar();
   }
@@ -373,7 +392,7 @@ const T = (() => {
     // Con dos dedos cambia el tamaño de las lecturas, con un cartelito del porcentaje.
     const m = a.$('main'), op = { passive: false }, z = a.$('#zoom'); let pz = null, rz = 0, reloj = 0;
     const cuanto = () => { z.hidden = false; z.firstChild.textContent = Math.round(pref.tam * 100) + ' %'; clearTimeout(reloj); reloj = setTimeout(() => { z.hidden = true; }, 2200); };
-    const poneTam = (v, y) => { v = Math.min(1.6, Math.max(.4, Math.round(v * 50) / 50)); if (v === pref.tam) return cuanto(); const c = a.$('#centro'), r = c.getBoundingClientRect(), q = (c.scrollTop + y - r.top) / c.scrollHeight; pref.tam = v; aspecto(); c.scrollTop = q * c.scrollHeight - y + r.top; cuanto(); };
+    const poneTam = (v, y) => { v = Math.min(1.6, Math.max(.4, Math.round(v * 50) / 50)); if (v === pref.tam) return cuanto(); const c = varias() ? m : a.$('#centro'), r = c.getBoundingClientRect(), q = (c.scrollTop + y - r.top) / c.scrollHeight; pref.tam = v; aspecto(); c.scrollTop = q * c.scrollHeight - y + r.top; cuanto(); };
     const sep = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || gesto || document.body.classList.contains('fija')) return; pz = { d: sep(e.touches), t: pref.tam }; if (e.cancelable) e.preventDefault(); }, op);
     m.addEventListener('touchmove', e => { if (!pz || e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); const k = sep(e.touches) / pz.d, y = (e.touches[0].clientY + e.touches[1].clientY) / 2; if (Math.abs(k - 1) < .04 && !pz.ya) return; pz.ya = true; cancelAnimationFrame(rz); rz = requestAnimationFrame(() => pz && poneTam(pz.t * k, y)); }, op);
@@ -392,6 +411,6 @@ const T = (() => {
   // Lo que queda por debajo de una altura baja o sube junto.
   const correr = (k, y, dy) => poner(k, de(k).map(s => { const ps = puntos(s); return Math.min(...ps.map(p => p[1])) >= y - 3 ? { ...s, p: escribir(ps.map(p => [p[0], p[1] + dy, p[2]]), s.e) } : s; }));
   const quitar = (k, ss) => poner(k, de(k).filter(s => !ss.some(x => x.i === s.i)));
-  return { glosa, pulir, pref: () => pref, cambiar: x => { Object.assign(pref, x); guardarPref(); mostrar(); }, herr: () => herr, lapiz, paleta, elegidos: () => elegidos, escala, anchoDe, caja, foto, quitar, correr, vaciar, crecer, nuevoId,
+  return { columnas, renglon, glosa, pulir, pref: () => pref, cambiar: x => { Object.assign(pref, x); guardarPref(); mostrar(); }, herr: () => herr, lapiz, paleta, elegidos: () => elegidos, escala, anchoDe, caja, foto, quitar, correr, vaciar, crecer, nuevoId,
     lectio: id => { A.lectio = id; A.$$('[data-bloque]').forEach(b => bloque(b, id + '_' + b.dataset.bloque)); P.vaciar(); }, nuevoTrazo, trazar, escribir, gotero, elegidosDe, estilar, iniciar, bloque, pintarTodo, medir, cargar, de, poner, soltar, accion, herramienta };
 })();

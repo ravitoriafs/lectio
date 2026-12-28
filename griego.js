@@ -32,7 +32,7 @@ const Griego = c => {
   // ----- la palabra -----
   async function elegir(k, a, b) {
     const lento = setTimeout(() => { caja.replaceChildren(el('p', { className: 'lead', textContent: 'Buscando la palabra…' })); c.arriba(); }, 300), yo = ++pedido;
-    try { await traer('palabras.js'); } catch { clearTimeout(lento); pintar(); return avisar('No pude cargar el griego. Revisá la conexión y probá de nuevo.'); }
+    try { await Promise.all([traer('palabras.js'), traer('lexico.js')]); } catch { clearTimeout(lento); pintar(); return avisar('No pude cargar el griego. Revisá la conexión y probá de nuevo.'); }
     clearTimeout(lento); if (yo !== pedido) return; const us = PALABRAS.al[k]; if (!us) return pintar(); let i = 0; const dentro = [];
     us.forEach((u, n) => { if (i < b && i + u[0].length > a) dentro.push(n); i += u[0].length + 1; });
     const id = k + ':' + dentro; if (!dentro.length) return pintar(); if (ahora?.id === id) return caja.querySelector('.pal') ? c.arriba() : pintar(); ahora = { id, k, us: dentro, abierta: dentro.length === 1 ? dentro[0] : -1 }; mas = {}; pintar(); c.arriba();
@@ -45,7 +45,7 @@ const Griego = c => {
     ahora.us.forEach(n => caja.append(una(PALABRAS.al[ahora.k][n], n)));
     // Primero siempre el griego y el latín; el lugar o el personaje va debajo, con un botón arriba para llegar.
     const fichas = [...new Set(ahora.us.map(n => quien(PALABRAS.al[ahora.k][n][0])).filter(Boolean))].map(f => [f, ficha(f)]); caja.append(...fichas.map(x => x[1]));
-    if (fichas.length) caja.firstChild.after(el('div', { className: 'citas ira' }, ...fichas.map(([f, d]) => el('button', { textContent: `${f.q}: ${f.n} ↓`, onclick: () => d.scrollIntoView({ block: 'start', behavior: 'smooth' }) }))));
+    if (fichas.length) caja.firstChild.after(el('div', { className: 'citas ira' }, ...fichas.map(([f, d]) => el('button', { textContent: `${f.q}: ${f.n} ↓`, onclick: () => enPanel(d, 'smooth') }))));
   }
   const oir = w => { const v = window.speechSynthesis?.getVoices().find(v => /^el/i.test(v.lang)); if (!v) return null; const b = el('button', { className: 'oir', textContent: 'Oír en griego moderno', onclick: () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(w); u.voice = v; u.lang = v.lang; u.rate = .75; speechSynthesis.speak(u); } }); return b; };
   function una([es, gr, la, ps, nota], n) {
@@ -59,12 +59,31 @@ const Griego = c => {
     ps.forEach(([f, L]) => {
       const [num, formas] = PALABRAS.lemas[L], nt = [...new Set(formas[f] || [])], [nat, at] = PALABRAS.at[f] || [0, []], otras = Object.entries(formas).filter(([q]) => q !== f).flatMap(([q, rs]) => rs.map(r => [r, q])).sort((x, y) => x[0] - y[0]);
       if (ps.length > 1) d.append(el('p', { className: 'gr', textContent: fin(f) }));
-      const cabeza = L.replace(/ \(.*/, ''); if (norma(cabeza) !== f) d.append(el('p', { className: 'viene' }, 'Viene de ', el('span', { className: 'gr', textContent: cabeza }), ' (' + decir(cabeza) + ')'));
+      const cabeza = L.replace(/ \(.*/, ''); if (norma(cabeza) !== f) d.append(el('p', { className: 'viene' }, 'Es una forma de ', el('span', { className: 'gr', textContent: cabeza }), ' (' + decir(cabeza) + ')'));
+      const lx = LEXICO.g[L]; if (lx) d.append(resumen(L, cabeza, lx)); else if (num) d.append(hub(num));
       const vt = lista(f + 'at', 'En el Antiguo Testamento griego', nat, at.map(r => [r, f]), nat > at.length ? 'Son demasiadas para listarlas.' : ''), nv = lista(f + 'nt', 'En el Nuevo Testamento', (formas[f] || []).length, nt.map(r => [r, f]));
       d.append(el('h4', { textContent: 'Esta misma forma' }), ...(/^(sal|eclo|is|dt|1sam|job)/.test(ahora.k) ? [vt, nv] : [nv, vt]), el('h4', { textContent: 'La misma palabra en otras formas' }), lista(f + 'ot', 'En el Nuevo Testamento', otras.length, otras));
-      if (num) d.append(el('a', { href: `https://biblehub.com/greek/${num}.htm`, target: '_blank', rel: 'noopener', textContent: 'Ver en Bible Hub ›' }));
     });
+    if (la) d.append(...la.split(' ').map(enLatin).filter(Boolean));
     return d;
+  }
+  // ----- resumen léxico, con los mismos campos que el «Lexical Summary» de Bible Hub, y la etimología -----
+  const hub = n => el('a', { href: `https://biblehub.com/greek/${n}.htm`, target: '_blank', rel: 'noopener', textContent: 'Ver en Bible Hub ›' });
+  const mayus = s => s[0].toUpperCase() + s.slice(1);
+  function resumen(L, w, [num, clase, glosa, acep, origen, king]) {
+    const f = (k, ...v) => el('p', {}, el('b', { textContent: k + ': ' }), ...v), as = acep.split('; '), vistas = {};
+    for (const us of Object.values(PALABRAS.al)) for (const [es, , , ps] of us) if (ps.length === 1 && ps[0][1] === L) { const x = es.replace(/[«»()[\].,;:—¿?¡!]/g, '').trim().toLowerCase(); if (x) vistas[x] = (vistas[x] || 0) + 1; }
+    const jun = Object.entries(vistas).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]).join(', ');
+    return el('div', { className: 'lex' }, el('h4', { textContent: 'Resumen léxico' }), el('p', { className: 'glosa' }, el('span', { className: 'gr', lang: 'grc', textContent: w }), ': ' + glosa),
+      f('Categoría', clase), f('Transliteración', el('i', { textContent: decir(w) })), f('Se lee', '«' + decir(w, true) + '»'), f('Etimología', origen),
+      ...(as.length > 1 ? [el('ol', {}, ...as.map(a => el('li', { textContent: a })))] : [f('Significado', acep)]),
+      ...(jun ? [f('Jünemann, en estas lecturas', jun)] : []), ...(king ? [f('En inglés (King James)', el('span', { lang: 'en', textContent: king }))] : []),
+      el('small', { textContent: num ? `Strong ${num}. Resumen en español hecho por Claude a partir del diccionario de Strong.` : 'Esta palabra no está en el diccionario de Strong. Resumen hecho por Claude.' }), ...(num ? [el('br'), hub(num)] : []));
+  }
+  function enLatin(w) {
+    const k = w.toLowerCase().replace(/[^\p{L}]/gu, ''), x = LEXICO.l[k]; if (!x) return null; const [lema, glosa, etim] = LEXICO.ll[x[0]];
+    return el('div', { className: 'lex' }, el('h4', {}, 'En latín: ', el('span', { lang: 'la', textContent: k })), el('p', { className: 'glosa' }, el('span', { lang: 'la', textContent: lema }), ': ' + glosa),
+      el('p', {}, el('b', { textContent: 'Etimología: ' }), etim || 'palabra latina primitiva'), lista(k + 'la', 'Esta misma forma en la Vulgata', x[1], x[2].map(r => [r, 'la:' + k]), x[1] && !x[2].length ? 'Son demasiadas para listarlas.' : ''));
   }
   function lista(id, tit, total, xs, aviso) {
     const d = el('div', { className: 'lis' }), chica = total <= 12, est = mas[id] ?? (chica ? 12 : 0);
@@ -104,10 +123,11 @@ const Griego = c => {
   async function pasaje(r, f, b) {
     if (b.classList.contains('on')) return cerrarNota(); cerrarNota(); b.classList.add('on'); const yo = ++pide, i = Math.floor(r / 1e6), k = Math.floor(r / 1000) % 1000, v = r % 1000, [cod, nom] = LIBROS[i];
     try { await traer(`libros/${cod}.js`); } catch { b.classList.remove('on'); return avisar('No pude cargar ese pasaje. Probá de nuevo.'); } if (yo !== pide) return;
-    const B = BIBLIA[i], dudoso = B.mal.includes(k * 1000 + v), es = dudoso ? '' : B.es[k]?.[v], la = dudoso ? '' : B.la[k]?.[v], gr = B.gr[k]?.[v] || '';
+    const vul = f.startsWith('la:') && f.slice(3), B = BIBLIA[i], dudoso = B.mal.includes(k * 1000 + v), es = dudoso ? '' : B.es[k]?.[v], la = dudoso && !vul ? '' : B.la[k]?.[v], gr = (!dudoso || !vul) && B.gr[k]?.[v] || '';
     const g = el('p', { className: 'gr', lang: 'grc' }); gr.split(' ').forEach((w, n) => { if (n) g.append(' '); g.append(norma(w) === f || (w.length > 1 && w === w.toUpperCase() && pelada(w) === pelada(f)) ? el('mark', { textContent: w }) : w); });
+    const lat = el('p', { className: 'lat', lang: 'la' }); if (la) lat.append(...la.split(/(\p{L}+)/u).map(w => vul && w.toLowerCase() === vul ? el('mark', { textContent: w }) : w));
     nota.replaceChildren(cabeza(`${nom} ${k}, ${v}`),
-      es ? el('p', { className: 'texto', textContent: es }) : el('p', { className: 'aviso', textContent: 'En este lugar el griego y el español numeran distinto los versículos. Para no mostrarte otro texto, queda solo el griego.' }), g, ...(la ? [el('p', { className: 'lat', lang: 'la', textContent: la })] : []),
+      es ? el('p', { className: 'texto', textContent: es }) : el('p', { className: 'aviso', textContent: 'En este lugar el griego y el español numeran distinto los versículos. Para no mostrarte otro texto, queda solo el ' + (vul ? 'latín.' : 'griego.') }), g, ...(la ? [lat] : []),
       el('small', { textContent: `Español: Straubinger. Griego: ${i < 46 ? 'Septuaginta (Swete)' : 'SBLGNT'}. Latín: Vulgata Clementina.` }),
       ...(es ? [el('button', { className: 'link', textContent: 'Guardar en mis referencias', onclick: () => { if (c.guardarCita(cita(r), es, ahora?.k)) cerrarNota(); } })] : []));
     ubicar(b);
@@ -121,6 +141,6 @@ const Griego = c => {
   }
   addEventListener('keydown', e => { if (e.key === 'Escape') cerrarNota(); });
   addEventListener('pointerdown', e => { if (!nota.hidden && !e.target.closest('#pasaje,.citas,#bio,#icono,#tit')) cerrarNota(); }, true);
-  setTimeout(() => traer('palabras.js').catch(() => {}), 2500);   // se trae de antemano, así la primera palabra abre enseguida
+  setTimeout(() => ['palabras.js', 'lexico.js'].forEach(f => traer(f).catch(() => {})), 2500);   // se trae de antemano, así la primera palabra abre enseguida
   return { notita, elegir, cerrar: () => { cerrarNota(); if (ahora) cerrar(); }, cerrarNota, decir, latin, k: () => ahora?.k };
 };
