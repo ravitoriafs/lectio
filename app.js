@@ -462,24 +462,28 @@ HOJAS.forEach(s => {
   s.addEventListener('click', e => { const v = getSelection().isCollapsed && vacio(e); if (v) O.libre(v.b, v.x, v.y); });
 });
 // Lo escrito no se mueve de su lugar: ni cuando aparecen los pasajes, ni cuando se abre o se cierra el teclado.
-const altoPanel = s => s.querySelector('.panel')?.offsetHeight || 0, enPanel = (n, behavior) => { const p = n.closest('.panel'); p.scrollTo({ top: p.scrollTop + n.getBoundingClientRect().top - p.getBoundingClientRect().top - 10, behavior }); };
+// En la tablet la izquierda y el medio se desplazan juntas (las mueve main); en el teléfono, cada columna por su cuenta.
+const rueda = s => s.id !== 'der' && matchMedia('(min-width:700px)').matches ? $('main') : s;
+const altoPanel = s => rueda(s) === s && s.querySelector('.panel')?.offsetHeight || 0, enPanel = (n, behavior) => { const p = n.closest('.panel'); p.scrollTo({ top: p.scrollTop + n.getBoundingClientRect().top - p.getBoundingClientRect().top - 10, behavior }); };
 const subirPaneles = () => $$('.panel').forEach(p => { p.scrollTop = 0; });
 let ancla = null, altoVentana = innerHeight;
 function volverAlLugar() {
-  if (!ancla || ancla.st === null) return; const { s, n } = ancla, va = ancla.st + altoPanel(s);
+  if (!ancla || ancla.st === null) return; const { s: col, n } = ancla, s = rueda(col), va = ancla.st + altoPanel(col);
   const falta = n.isConnected && n.closest('.obj') ? n.getBoundingClientRect().bottom + s.scrollTop - va - s.getBoundingClientRect().bottom + 24 : 0;   // si escribió largo, que se siga viendo el final
   s.scrollTop = falta > 0 ? Math.min(Math.max(s.scrollTop, va), va + falta) : va;
-  ancla.st = s.scrollTop - altoPanel(s);
+  ancla.st = s.scrollTop - altoPanel(col);
 }
-document.addEventListener('focusin', e => { const s = e.target.closest?.('.pag')?.closest('main>section'); if (!s) return; if (ancla?.s === s) ancla.n = e.target; else ancla = { s, n: e.target, st: s.scrollTop - altoPanel(s) }; });
+document.addEventListener('focusin', e => { const s = e.target.closest?.('.pag')?.closest('main>section'); if (!s) return; if (ancla?.s === s) ancla.n = e.target; else ancla = { s, n: e.target, st: rueda(s).scrollTop - altoPanel(s) }; });
 document.addEventListener('focusout', () => setTimeout(() => { if (ancla && !document.activeElement?.closest('.pag,.ui')) { volverAlLugar(); ancla = null; } }, 60));
-HOJAS.forEach(s => ['touchmove', 'wheel'].forEach(t => s.addEventListener(t, () => { if (ancla?.s === s) ancla.st = null; }, { passive: true })));
+HOJAS.forEach(s => ['touchmove', 'wheel'].forEach(t => s.addEventListener(t, () => { if (ancla && rueda(ancla.s) === rueda(s)) ancla.st = null; }, { passive: true })));
 addEventListener('resize', () => { const crece = innerHeight > altoVentana; altoVentana = innerHeight; if (crece) requestAnimationFrame(() => requestAnimationFrame(volverAlLugar)); });
 const altos = new Map(), mira = new ResizeObserver(() => HOJAS.forEach(s => {
-  const p = s.querySelector('.panel'); if (!p || !s.clientHeight) return; s.style.setProperty('--alto', s.clientHeight + 'px'); s.style.setProperty('--parte', s.clientHeight < 380 ? .4 : .72);
+  $('main').style.setProperty('--vista', $('main').clientHeight + 'px');
+  const p = s.querySelector('.panel'), v = rueda(s).clientHeight; if (!p || !s.clientHeight) return; s.style.setProperty('--alto', v + 'px'); s.style.setProperty('--parte', v < 380 ? .4 : .72);
+  if (rueda(s) !== s) { altos.delete(s); s.style.scrollPaddingTop = ''; return; }          // acá los pasajes flotan sin ocupar lugar
   const h = p.offsetHeight, d = h - (altos.get(s) || 0); if (d) { altos.set(s, h); s.scrollTop += d; s.style.scrollPaddingTop = h + 'px'; }
 }));
-HOJAS.forEach(s => { mira.observe(s); const p = s.querySelector('.panel'); if (p) mira.observe(p); });
+mira.observe($('main')); HOJAS.forEach(s => { mira.observe(s); const p = s.querySelector('.panel'); if (p) mira.observe(p); });
 const vaciarEds = () => { [...esperan.keys()].forEach(bajar); Object.keys(relojes).forEach(k => { if (relojes[k]) guardarEd(k); }); };
 addEventListener('pagehide', vaciarEds); document.addEventListener('visibilitychange', () => { if (document.hidden) vaciarEds(); });
 $('#tabs').onclick = e => { const t = e.target.dataset.t; if (!t) return; document.body.dataset.tab = t; $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); };
@@ -504,7 +508,7 @@ function abrir(l) {
   B.cerrar(); if (!l || l.id === L.id) return; if (O.grabando()) return avisar('Primero detené la grabación');
   document.activeElement?.blur(); vaciarEds(); T.soltar(); T.vaciar(); soltar(); G.cerrar();   // todo lo pendiente se guarda antes de cambiar
   cargarLectio(l); try { localStorage.setItem(ULTIMA, l.id); } catch {}
-  T.lectio(L.id); grises(); pintar(); pintarUni(); ['#izq', '#centro', '#der'].forEach(s => $(s).scrollTo(0, 0));
+  T.lectio(L.id); grises(); pintar(); pintarUni(); ['main', '#izq', '#centro', '#der'].forEach(s => $(s).scrollTo(0, 0));
 }
 
 function guardarCita(titulo, t, v) {

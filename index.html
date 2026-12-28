@@ -225,6 +225,9 @@ form label{font-size:14px;font-weight:600}
 #aviso{position:fixed;left:50%;top:164px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:980px;padding:6px 10px 6px 20px;display:flex;align-items:center;gap:12px;z-index:13;font-size:15px;max-width:92vw}
 #aviso:has(button[hidden]){padding:9px 20px}
 #aviso button{font-weight:600;min-height:40px;padding:0 10px}
+/* La columna izquierda y la del medio son una sola hoja que se desplaza: cada nota queda al lado de su texto. La derecha va por su cuenta. */
+@media(min-width:700px){main{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;overflow-anchor:none;touch-action:pan-x pan-y}main>:is(#izq,#centro){overflow:clip!important}#der{position:sticky;top:0;align-self:start;height:var(--vista,100vh)}body.fija main{overflow:hidden;touch-action:none}
+#izq{padding-top:calc(14.5px*var(--z,1))!important;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}#izq>*{grid-area:1/1}#izq>.panel{align-self:start}#izq>.mas{align-self:end;margin:0;bottom:50px}#izq .pag .ed{padding-bottom:260px}}
 @media(max-width:1000px){#abajo{gap:2px}main{grid-template-columns:minmax(0,1fr) minmax(0,var(--c)) minmax(0,1.1fr)}main>section{padding:14px 10px 40px}#centro{padding:0 15px}#izq h2,#der h2{font-size:20px}.card .ab{padding-left:13px}.card .c{padding:0 13px 14px}}
 @media(max-width:699px){main{grid-template-columns:minmax(0,1fr)}main>section{display:none!important;padding-inline:16px}body[data-tab=izq] #izq,body[data-tab=der] #der{display:flex!important}body[data-tab=centro] #centro{display:block!important}#titulo{font-size:16px}#barra .f1{padding-left:10px}#estado{display:none}.der>button{min-width:38px}
 #tabs{display:flex;gap:4px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}#tabs button{flex:1;min-height:44px;border-radius:12px;text-align:center;font-size:15px}#tabs [aria-pressed=true]{background:var(--bg);font-weight:600}}

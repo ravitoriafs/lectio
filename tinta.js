@@ -80,8 +80,9 @@ const T = (() => {
       if (elegidos.some(e => e.i === s.i)) q.forEach(x => x.classList.add('sl')); return q; }));
     A?.alPintar(k, b);
   }
+  const junto = b => varias() && !!b.closest('#izq');           // la hoja izquierda va unida a las lecturas
   let alta = 0; const pantalla = () => alta = Math.max(alta, innerHeight);
-  function crecer(b, k) { let y = 0; de(k).forEach(s => puntos(s).forEach(p => { if (p[1] > y) y = p[1]; })); y = Math.max(y, A?.fondo(k) || 0); const an = b.classList.contains('ancha'); b.style.minHeight = Math.max(an ? 420 : Math.max(900, 2.5 * pantalla()), y + (an ? 260 : Math.max(500, 2 * pantalla()))) + 'px'; }   // siempre queda hoja libre abajo
+  function crecer(b, k) { let y = 0; de(k).forEach(s => puntos(s).forEach(p => { if (p[1] > y) y = p[1]; })); y = Math.max(y, A?.fondo(k) || 0); const an = b.classList.contains('ancha') || junto(b); b.style.minHeight = Math.max(an ? 420 : Math.max(900, 2.5 * pantalla()), y + (an ? 260 : Math.max(500, 2 * pantalla()))) + 'px'; }   // siempre queda hoja libre abajo
   const glosa = (b, k) => { b.classList.toggle('glosa', !!k); if (k) { b.dataset.ink = k; pintar(k, b); medir(); } else b.removeAttribute('data-ink'); };   // lo dibujado sobre los pasajes y los Padres de un versículo
   const bloque = (b, k) => { b.dataset.ink = k; pintar(k, b); };
   const pintarTodo = () => document.querySelectorAll('[data-ink]').forEach(b => pintar(b.dataset.ink, b));
@@ -97,8 +98,8 @@ const T = (() => {
   function hoja(b) {
     const c = b.parentNode, w = util(c), ancha = b.classList.contains('ancha'); if (w <= 0) return;
     if (ancha) { b.style.zoom = varias() ? Math.min(1.5, util(b.closest('section')) / ANCHO) : Math.min(1.5, w / ANCHO) * Math.min(1, pref.tam); return; }
-    const k = b.dataset.ink, t = A.texto(b), pide = Math.max(ANCHO_PAG, t || 0, ...de(k).filter(s => !s.u).flatMap(s => puntos(s).map(p => Math.min(p[0] - 20, 700))), A.ancho(k)), an = Math.round(Math.max(pide, w / base(c)));
-    b.dataset.an = an; b.style.width = an + 'px'; b.style.zoom = w / an; b.querySelector('.ed').style.width = t ? t + 'px' : '';   // con algo dibujado, los renglones no se mueven
+    const k = b.dataset.ink, t = A.texto(b), pide = Math.max(ANCHO_PAG, t || 0, ...de(k).filter(s => !s.u).flatMap(s => puntos(s).map(p => Math.min(p[0] - 20, 700))), A.ancho(k)), une = junto(b) && pide * zoom <= w + 8, an = une ? Math.max(pide, Math.floor(w / zoom)) : Math.round(Math.max(pide, w / base(c)));
+    b.dataset.an = an; b.style.width = an + 'px'; b.style.zoom = une ? zoom : w / an;   // unida: el mismo aumento que las lecturas, así cada nota sigue a la altura de su texto b.querySelector('.ed').style.width = t ? t + 'px' : '';   // con algo dibujado, los renglones no se mueven
   }
   function ajustar() {                     // la hoja siempre mide 420: así los renglones no cambian al girar la tablet
     const m = A.$('main'), v = varias(), tam = Math.min(1, pref.tam), pad = v ? A.$('#centro').clientWidth - util(A.$('#centro')) : 0;
@@ -373,7 +374,7 @@ const T = (() => {
     // Con dos dedos cambia el tamaño de las lecturas, con un cartelito del porcentaje.
     const m = a.$('main'), op = { passive: false }, z = a.$('#zoom'); let pz = null, rz = 0, reloj = 0;
     const cuanto = () => { z.hidden = false; z.firstChild.textContent = Math.round(pref.tam * 100) + ' %'; clearTimeout(reloj); reloj = setTimeout(() => { z.hidden = true; }, 2200); };
-    const poneTam = (v, y) => { v = Math.min(1.6, Math.max(.4, Math.round(v * 50) / 50)); if (v === pref.tam) return cuanto(); const c = a.$('#centro'), r = c.getBoundingClientRect(), q = (c.scrollTop + y - r.top) / c.scrollHeight; pref.tam = v; aspecto(); c.scrollTop = q * c.scrollHeight - y + r.top; cuanto(); };
+    const poneTam = (v, y) => { v = Math.min(1.6, Math.max(.4, Math.round(v * 50) / 50)); if (v === pref.tam) return cuanto(); const c = varias() ? m : a.$('#centro'), r = c.getBoundingClientRect(), q = (c.scrollTop + y - r.top) / c.scrollHeight; pref.tam = v; aspecto(); c.scrollTop = q * c.scrollHeight - y + r.top; cuanto(); };
     const sep = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || gesto || document.body.classList.contains('fija')) return; pz = { d: sep(e.touches), t: pref.tam }; if (e.cancelable) e.preventDefault(); }, op);
     m.addEventListener('touchmove', e => { if (!pz || e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); const k = sep(e.touches) / pz.d, y = (e.touches[0].clientY + e.touches[1].clientY) / 2; if (Math.abs(k - 1) < .04 && !pz.ya) return; pz.ya = true; cancelAnimationFrame(rz); rz = requestAnimationFrame(() => pz && poneTam(pz.t * k, y)); }, op);

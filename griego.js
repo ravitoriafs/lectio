@@ -45,7 +45,7 @@ const Griego = c => {
     ahora.us.forEach(n => caja.append(una(PALABRAS.al[ahora.k][n], n)));
     // Primero siempre el griego y el latín; el lugar o el personaje va debajo, con un botón arriba para llegar.
     const fichas = [...new Set(ahora.us.map(n => quien(PALABRAS.al[ahora.k][n][0])).filter(Boolean))].map(f => [f, ficha(f)]); caja.append(...fichas.map(x => x[1]));
-    if (fichas.length) caja.firstChild.after(el('div', { className: 'citas ira' }, ...fichas.map(([f, d]) => el('button', { textContent: `${f.q}: ${f.n} ↓`, onclick: () => d.scrollIntoView({ block: 'start', behavior: 'smooth' }) }))));
+    if (fichas.length) caja.firstChild.after(el('div', { className: 'citas ira' }, ...fichas.map(([f, d]) => el('button', { textContent: `${f.q}: ${f.n} ↓`, onclick: () => enPanel(d, 'smooth') }))));
   }
   const oir = w => { const v = window.speechSynthesis?.getVoices().find(v => /^el/i.test(v.lang)); if (!v) return null; const b = el('button', { className: 'oir', textContent: 'Oír en griego moderno', onclick: () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(w); u.voice = v; u.lang = v.lang; u.rate = .75; speechSynthesis.speak(u); } }); return b; };
   function una([es, gr, la, ps, nota], n) {
