@@ -145,7 +145,7 @@ document.addEventListener('selectionchange', () => {
 });
 // Botones que solo tienen sentido con algo elegido
 function mostrarQue() {
-  const enLazo = T.elegidos().length, h = document.body.dataset.h, lect = rango?.some(p => orig[p.k]), xs = enLazo ? [['atexto', 'Pasar a texto'], ['ender', 'Enderezar'], ['quitarsel', 'Borrar lo elegido']]
+  const enLazo = T.elegidos().length, h = document.body.dataset.h, lect = rango?.some(p => orig[p.k]), xs = enLazo ? [...(T.grupoDe() ? [['desagrupar', 'Desagrupar']] : enLazo > 1 ? [['agrupar', 'Agrupar'], ...(T.enGrupo() ? [['desagrupar', 'Desagrupar']] : [])] : T.enGrupo() ? [['desagrupar', 'Desagrupar']] : []), ['atexto', 'Pasar a texto'], ['ender', 'Enderezar'], ['quitarsel', 'Borrar lo elegido']]
     : h !== 'texto' ? [] : lect ? [['cambiar', 'Cambiar palabra'], ...($('#izq').clientHeight || rueda($('#izq')) !== $('#izq') ? [] : [['griego', 'Griego y latín']]), ['no', 'Quitar formato']] : rango ? [['no', 'Quitar formato']] : [];
   const c = $('#ctx'); c.hidden = !xs.length || !$('#cambio').hidden; c.replaceChildren(...xs.map(([o, t]) => { const b = el('button', { textContent: t }); b.dataset.op = o; return b; }));
   document.documentElement.style.setProperty('--pie', (h === 'texto' && !document.body.classList.contains('arriba') ? $('#abajo').offsetHeight : 0) + 10 + 'px');

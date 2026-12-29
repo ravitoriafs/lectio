@@ -13,6 +13,8 @@ Lectio divina de los domingos, en tres columnas, como una página glosada mediev
 - **Copiar varios versículos:** Ctrl (o Cmd) y clic en cada uno, o en la tablet mantené apretado el número de un versículo y después tocá los otros. Se copian en orden, con su cita.
 - **Escribir con el dedo o el mouse:** el botón de la mano, al lado del lazo. Con el dedo prendido, para mover la hoja volvé al teclado.
 - **Agrandar o achicar con el lazo:** rodeá lo escrito y arrastrá el círculo de la esquina, o abrí y cerrá dos dedos encima.
+- **Matices del griego y el latín:** en el Prólogo de San Juan, al elegir una palabra se ve su gramática, notas sobre sus matices y cómo está la misma palabra en los otros versículos.
+- **Agrupar:** rodeá dos o más trazos con el lazo y tocá Agrupar; después se eligen, se mueven y se agrandan juntos. Desagrupar los separa.
 - **Tus notas:** quedan solo en tu aparato. En los tres puntitos podés guardar una copia y traerla en otro aparato.
 - **Domingos nuevos:** llegan solos cuando abrís la app con internet.
 

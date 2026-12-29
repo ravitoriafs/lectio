@@ -206,6 +206,19 @@ const T = (() => {
       if (cambio) { const u = pref.borra === 'zona' ? [] : ss.filter(s => s.u && !queda.includes(s)).map(s => s.u); guardaAntes(k); poner(k, queda); if (u.length) hermanos(u).forEach(([j, xs]) => { guardaAntes(j); poner(j, de(j).filter(s => !xs.includes(s))); }); }
     });
   }
+  // ----- grupos: lo agrupado se elige, se mueve y se agranda junto -----
+  function conGrupos() {
+    const gs = new Set(elegidosDe().map(s => s.gr).filter(Boolean)); if (!gs.size) return;
+    [...tinta].forEach(([k, ss]) => ss.forEach(s => { if (s.gr && gs.has(s.gr) && ve(s) && !elegidos.some(x => x.i === s.i)) elegidos.push({ k, i: s.i }); }));
+  }
+  const grupoDe = () => { const gs = new Set(elegidosDe().map(s => s.gr || '')); return gs.size === 1 && !gs.has('') ? [...gs][0] : null; };
+  function agrupar(si) {
+    if (!elegidos.length) return A.avisar('Primero rodeá con el lazo lo que querés agrupar');
+    if (si && elegidos.length < 2) return A.avisar('Para agrupar, rodeá dos o más trazos');
+    A.recordar([...new Set(elegidos.map(e => e.k))].map(k => ['ink:' + k, de(k)]));
+    const g = si ? 'g' + nuevoId() : null; mover(s => { const { gr, ...r } = s; return g ? { ...r, gr: g } : r; });
+    A.contexto(); A.avisar(si ? 'Agrupado: ahora se elige, se mueve y se agranda junto' : 'Desagrupado');
+  }
   const hermanos = us => [...tinta].map(([k, ss]) => [k, ss.filter(s => s.u && us.includes(s.u))]).filter(x => x[1].length);   // las partes de un trazo que pasa de una columna a otra
   const cajaElegidos = () => { const rs = [...document.querySelectorAll('.ink .sl')].map(p => p.getBoundingClientRect()); return rs.length ? { l: Math.min(...rs.map(r => r.left)) - 14, t: Math.min(...rs.map(r => r.top)) - 14, r: Math.max(...rs.map(r => r.right)) + 14, b: Math.max(...rs.map(r => r.bottom)) + 14 } : null; };
   const soltar = () => { if (elegidos.length) { elegidos = []; pintarTodo(); A.contexto(); } marco(); };
@@ -322,6 +335,7 @@ const T = (() => {
       const dentro = (x, y) => { let d = false; for (let i = 0, j = g.ps.length - 1; i < g.ps.length; j = i++) { const [a, b] = g.ps[i], [c, h] = g.ps[j]; if ((b > y) !== (h > y) && x < (c - a) * (y - b) / (h - b) + a) d = !d; } return d; };
       document.querySelectorAll('[data-ink]').forEach(b => { const r = b.getBoundingClientRect(), s = escala(b), k = b.dataset.ink; if (r.width) de(k).filter(ve).forEach(t => { const ps = puntos(t); if (ps.filter(p => dentro(r.left + p[0] * s, r.top + p[1] * s)).length > ps.length / 2) elegidos.push({ k, i: t.i }); }); });
       const us = elegidos.map(x => de(x.k).find(s => s.i === x.i)?.u).filter(Boolean); hermanos(us).forEach(([k, xs]) => xs.forEach(s => { if (!elegidos.some(x => x.i === s.i)) elegidos.push({ k, i: s.i }); }));
+      conGrupos();
       pintarTodo(); if (!elegidos.length) return A.avisar('No hay nada escrito a mano ahí adentro');
       A.contexto(); if (pendiente) { const f = pendiente; pendiente = null; f(); } return;
     }
@@ -407,6 +421,8 @@ const T = (() => {
     else if (op === 'fija') { document.body.classList.toggle('fija'); mostrar(); A.avisar(document.body.classList.contains('fija') ? 'Hoja bloqueada: no se desplaza' : 'Hoja desbloqueada'); }
     else if (op === 'auto') { pref.auto = !pref.auto; guardarPref(); if (pref.auto && herr !== 'pluma') herramienta('pluma'); else mostrar(); A.avisar(pref.auto ? 'Lo que escribas a mano pasa a texto al hacer una pausa' : 'Tu letra queda como la escribís'); }
     else if (op === 'dedo') { pref.dedo = !pref.dedo; guardarPref(); if (pref.dedo && (herr === 'texto' || herr === 'leer')) herramienta('pluma'); else mostrar(); A.avisar(pref.dedo ? 'El dedo escribe y dibuja. Para mover la hoja, volvé al teclado o apagá el dedo.' : 'El dedo vuelve a mover la hoja'); }
+    else if (op === 'agrupar') agrupar(true);
+    else if (op === 'desagrupar') agrupar(false);
     else if (op === 'ender') conLazo(enderezar, 'Rodeá lo que querés enderezar');
     else if (op === 'atexto') conLazo(() => { const g = grupos(elegidos); soltar(); g.forEach(([k, ss]) => A.aTexto(k, ss)); }, 'Rodeá lo que querés pasar a texto');
     else if (op === 'quitarsel') { if (!elegidos.length) A.avisar('Primero rodeá lo que escribiste'); else { A.recordar([...new Set(elegidos.map(e => e.k))].map(x => ['ink:' + x, de(x)])); mover(() => null); elegidos = []; } }
@@ -453,5 +469,6 @@ const T = (() => {
   const correr = (k, y, dy) => poner(k, de(k).map(s => { const ps = puntos(s); return ve(s) && Math.min(...ps.map(p => p[1])) >= y - 3 ? { ...suelto(s), p: escribir(ps.map(p => [p[0], p[1] + dy, p[2]]), s.e) } : s; }));
   const quitar = (k, ss) => poner(k, de(k).filter(s => !ss.some(x => x.i === s.i)));
   return { columnas, renglon, glosa, pulir, pref: () => pref, cambiar: x => { Object.assign(pref, x); guardarPref(); mostrar(); }, herr: () => herr, lapiz, paleta, elegidos: () => elegidos, escala, anchoDe, caja, foto, quitar, correr, vaciar, crecer, nuevoId,
+    grupoDe, enGrupo: () => elegidosDe().some(s => s.gr),
     lectio: id => { A.lectio = id; A.$$('[data-bloque]').forEach(b => bloque(b, id + '_' + b.dataset.bloque)); P.vaciar(); }, nuevoTrazo, trazar, escribir, gotero, elegidosDe, estilar, iniciar, bloque, pintarTodo, medir, cargar, de, poner, soltar, accion, herramienta, puntos, ve, partes: u => hermanos([u]) };
 })();

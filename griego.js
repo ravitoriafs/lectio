@@ -32,7 +32,7 @@ const Griego = c => {
   // ----- la palabra -----
   async function elegir(k, a, b) {
     const lento = setTimeout(() => { caja.replaceChildren(el('p', { className: 'lead', textContent: 'Buscando la palabra…' })); c.arriba(); }, 300), yo = ++pedido;
-    try { await Promise.all([traer('palabras.js'), traer('lexico.js')]); } catch { clearTimeout(lento); pintar(); return avisar('No pude cargar el griego. Revisá la conexión y probá de nuevo.'); }
+    try { await Promise.all([traer('palabras.js'), traer('lexico.js'), traer('matices.js').catch(() => {})]); } catch { clearTimeout(lento); pintar(); return avisar('No pude cargar el griego. Revisá la conexión y probá de nuevo.'); }
     clearTimeout(lento); if (yo !== pedido) return; const us = PALABRAS.al[k]; if (!us) return pintar(); let i = 0; const dentro = [];
     us.forEach((u, n) => { if (i < b && i + u[0].length > a) dentro.push(n); i += u[0].length + 1; });
     const id = k + ':' + dentro; if (!dentro.length) return pintar(); if (ahora?.id === id) return caja.querySelector('.pal') ? c.arriba() : pintar(); ahora = { id, k, us: dentro, abierta: dentro.length === 1 ? dentro[0] : -1 }; mas = {}; pintar(); c.arriba();
@@ -54,7 +54,7 @@ const Griego = c => {
     else d.append(el('p', { className: 'es', textContent: solo }));
     if (gr) { const g = gr.replace(/[.,;·—]/g, ''); d.append(el('p', { className: 'gr grande', textContent: g, lang: 'grc' }), el('p', { className: 'pron' }, el('i', { textContent: g.split(' ').map(w => decir(w)).join(' ') }), ' · se lee «' + g.split(' ').map(w => decir(w, true)).join(' ') + '»')); const o = oir(g); if (o) d.append(o); }
     d.append(la ? el('p', { className: 'la' }, el('small', { textContent: 'Latín ' }), el('b', { textContent: la.toLowerCase() === la ? la : la[0].toLowerCase() + la.slice(1), lang: 'la' }), ' · se lee «' + latin(la) + '»') : el('p', { className: 'la', textContent: 'El latín no tiene una palabra aparte acá.' }));
-    d.append(el('small', { textContent: 'Lectura aproximada: th como en inglés «think», j suave, ü como la u francesa. El latín, a la manera de la Iglesia.' }));
+    const an = MM()?.morf[ahora.k]?.[n]; if (an?.some(Boolean)) d.append(el('p', { className: 'gram' }, el('small', { textContent: 'Gramática ' }), an.filter(Boolean).join(' · ')));
     if (nota) d.append(el('p', { className: 'nota', textContent: nota }));
     ps.forEach(([f, L]) => {
       const [num, formas] = PALABRAS.lemas[L], nt = [...new Set(formas[f] || [])], [nat, at] = PALABRAS.at[f] || [0, []], otras = Object.entries(formas).filter(([q]) => q !== f).flatMap(([q, rs]) => rs.map(r => [r, q])).sort((x, y) => x[0] - y[0]);
@@ -65,6 +65,36 @@ const Griego = c => {
       d.append(el('h4', { textContent: 'Esta misma forma' }), ...(/^(sal|eclo|is|dt|1sam|job)/.test(ahora.k) ? [vt, nv] : [nv, vt]), el('h4', { textContent: 'La misma palabra en otras formas' }), lista(f + 'ot', 'En el Nuevo Testamento', otras.length, otras));
     });
     if (la) d.append(...la.split(' ').map(enLatin).filter(Boolean));
+    const m = matiz(ahora.k, n); if (m) d.append(m);
+    return d;
+  }
+  // ----- matices: la misma palabra en otros versículos del Prólogo de Juan, con su griego, su gramática y su latín -----
+  const MM = () => typeof MATICES === 'undefined' ? null : MATICES;
+  const COMUNES = new Set(['καί', 'δέ', 'ἐν', 'εἰς', 'ἐκ', 'αὐτός', 'οὗτος', 'ὅς', 'ὁ', 'οὐ', 'οὐδέ', 'ἀλλά', 'ἵνα', 'ὅτι', 'ἐγώ', 'διά', 'περί', 'παρά', 'ἐκεῖνος', 'πᾶς', 'ὅσος', 'εἷς']);
+  const soloEs = es => es.replace(/[«»()[\].,;:—¿?¡!]/g, '').trim().toLowerCase().replace(/^(el|la|los|las|lo|de|a|al|del) /, '');
+  function matiz(k, n) {
+    const M = MM(); if (!M?.morf[k]) return null;
+    const u = PALABRAS.al[k][n], ls = u[3].map(x => x[1]), es = soloEs(u[0]), JN = LIBROS.findIndex(x => x[0] === 'JHN'), v = +k.split('.')[1];
+    const notas = M.notas.filter(x => x.l.some(l => ls.includes(l)) && (!x.v || x.v.includes(k))).filter((x, i, a) => a.findIndex(y => y.t === x.t) === i);
+    const otros = [];
+    if (!ls.every(l => COMUNES.has(l))) Object.keys(M.morf).forEach(j => PALABRAS.al[j].forEach((w, m) => {
+      if (j === k && m === n) return; const wl = w[3].map(x => x[1]), mismaG = wl.some(l => ls.includes(l) && !COMUNES.has(l)), mismaE = soloEs(w[0]) === es && es.length > 2;
+      if (!mismaG && !mismaE) return;
+      const forma = w[3].map(x => x[0]).join(' ') === u[3].map(x => x[0]).join(' ');
+      otros.push({ j, m, w, que: !mismaG ? 'otra palabra griega' : forma ? 'la misma forma' : 'otra forma', an: (M.morf[j][m] || []).filter(Boolean).join(' · ') });
+    }));
+    if (!notas.length && !otros.length) return null;
+    const d = el('div', { className: 'lex matiz' }, el('h4', { textContent: 'En el Prólogo de Juan' }));
+    notas.forEach(x => d.append(el('p', { className: 'glosa', textContent: x.t }), ...x.d.map(t => el('p', { textContent: t }))));
+    if (otros.length) {
+      d.append(el('h4', { textContent: `«${u[0].replace(/[«»().,;:—]/g, '').trim()}» y su griego en los otros versículos` }));
+      const g = el('div', { className: 'otros' }); otros.slice(0, 14).forEach(({ j, m, w, que, an }) => {
+        const vv = +j.split('.')[1], r = JN * 1e6 + 1000 + vv, f = w[3][0][0], b = el('button', { className: 'ref', textContent: `Jn 1, ${vv}`, onclick: () => pasaje(r, f, b) });
+        g.append(el('p', {}, b, ' «' + w[0].replace(/[«»().,;:—]/g, '').trim() + '» ', el('span', { className: 'gr', lang: 'grc', textContent: w[1].replace(/[.,;·—]/g, '') }), ' (' + w[3].map(x => x[1]).join(', ') + ') ', el('small', { textContent: que + (an ? ' · ' + an : '') + (w[2] ? ' · Vulgata: ' + w[2] : '') })));
+      }); d.append(g);
+    }
+    d.append(el('a', { href: `https://biblehub.com/interlinear/john/1-${v}.htm`, target: '_blank', rel: 'noopener', textContent: 'Ver este versículo palabra por palabra en Bible Hub ›' }), el('br'),
+      el('small', { textContent: 'Gramática: MorphGNT (CC BY-SA). Notas hechas por Claude a partir del griego y de la Vulgata: conviene cotejarlas.' }));
     return d;
   }
   // ----- resumen léxico, con los mismos campos que el «Lexical Summary» de Bible Hub, y la etimología -----
@@ -119,7 +149,7 @@ const Griego = c => {
 
   // ----- la notita con el pasaje -----
   const nota = $('#pasaje'); let pide = 0;
-  const cerrarNota = () => { nota.hidden = true; pide++; document.querySelectorAll('.citas .on,.hero .on').forEach(b => b.classList.remove('on')); };
+  const cerrarNota = () => { nota.hidden = true; pide++; document.querySelectorAll('.citas .on,.hero .on,.matiz .on').forEach(b => b.classList.remove('on')); };
   async function pasaje(r, f, b) {
     if (b.classList.contains('on')) return cerrarNota(); cerrarNota(); b.classList.add('on'); const yo = ++pide, i = Math.floor(r / 1e6), k = Math.floor(r / 1000) % 1000, v = r % 1000, [cod, nom] = LIBROS[i];
     try { await traer(`libros/${cod}.js`); } catch { b.classList.remove('on'); return avisar('No pude cargar ese pasaje. Probá de nuevo.'); } if (yo !== pide) return;
@@ -140,7 +170,7 @@ const Griego = c => {
     nota.style.left = (ancho ? Math.min(b.closest('.hero') ? $('#der').getBoundingClientRect().left + 8 : s.right + 8 + n.width > innerWidth && s.left > n.width + 16 ? s.left - n.width - 8 : s.right + 8, innerWidth - n.width - 8) : (innerWidth - n.width) / 2) + 'px'; nota.style.top = Math.max(60, Math.min(q.top - 20, innerHeight - n.height - 12)) + 'px';
   }
   addEventListener('keydown', e => { if (e.key === 'Escape') cerrarNota(); });
-  addEventListener('pointerdown', e => { if (!nota.hidden && !e.target.closest('#pasaje,.citas,#bio,#icono,#tit')) cerrarNota(); }, true);
+  addEventListener('pointerdown', e => { if (!nota.hidden && !e.target.closest('#pasaje,.citas,.matiz .ref,#bio,#icono,#tit')) cerrarNota(); }, true);
   setTimeout(() => ['palabras.js', 'lexico.js'].forEach(f => traer(f).catch(() => {})), 2500);   // se trae de antemano, así la primera palabra abre enseguida
   return { notita, elegir, cerrar: () => { cerrarNota(); if (ahora) cerrar(); }, cerrarNota, decir, latin, k: () => ahora?.k };
 };
