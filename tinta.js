@@ -4,7 +4,7 @@ const T = (() => {
   const FIJOS = ['negro', 'rojo', 'azul', 'verde', 'violeta', 'naranja', 'amarillo'];
   const tinta = new Map();                 // bloque -> trazos (las listas nunca se modifican, se reemplazan)
   let A, zoom = 1, herr = 'texto', gesto = null, elegidos = [], hizo = false;
-  let pref = { pluma: { c: 'negro', w: 2.5 }, marca: { c: 'amarillo', w: 16 }, borra: 'trazo', dedo: false, tam: 1, tema: '', estilo: '', cinta: { c: '#d8c39a', w: 26 }, auto: false, sacadas: [], orden: [], favs: [], solo: '', laser: { c: 'rojo', w: 5 }, arriba: false, forma: 0,
+  let pref = { pluma: { c: 'negro', w: 2.5 }, marca: { c: 'amarillo', w: 16 }, borra: 'trazo', dedo: false, tam: 1, tamD: 0, tema: '', estilo: '', cinta: { c: '#d8c39a', w: 26 }, auto: false, sacadas: [], orden: [], favs: [], solo: '', laser: { c: 'rojo', w: 5 }, arriba: false, forma: 0,
     pal: { pluma: ['negro', 'violeta', 'azul', 'rojo', '#c98a00'], marca: ['amarillo', 'verde', 'azul', 'violeta', 'rojo'] } };
   const anchoDe = b => b.classList.contains('ancha') ? ANCHO : +b.dataset.an || ANCHO_PAG;   // la hoja de abajo de las lecturas es más ancha
   const vistas = new Set(); let pendiente = null, frescos = [], relojAuto = 0;
@@ -74,7 +74,7 @@ const T = (() => {
     if (!b) return;
     let svg = b.querySelector(':scope>.ink');
     if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'ink'); svg.setAttribute('aria-hidden', 'true'); svg.append(document.createElementNS(NS, 'g')); b.append(svg); }
-    if (b.classList.contains('pag')) { crecer(b, k); hoja(b); }
+    if (b.classList.contains('pag')) { crecer(b, k); hoja(b, true); }
     svg.firstChild.replaceChildren(...de(k).filter(ve).sort((x, y) => capa(x) - capa(y)).flatMap(s => {
       const p = document.createElementNS(NS, 'path'), q = [p]; p.dataset.i = s.i; trazar(p, s);
       if (s.t === 'o') { const d = p.cloneNode(); d.setAttribute('class', 'oi'); d.style.stroke = ''; d.style.strokeWidth = s.w + 2.4; q.push(d); }
@@ -88,24 +88,29 @@ const T = (() => {
   const glosa = (b, k) => { b.classList.toggle('glosa', !!k); if (k) { b.dataset.ink = k; pintar(k, b); medir(); } else b.removeAttribute('data-ink'); };   // lo dibujado sobre los pasajes y los Padres de un versículo
   const bloque = (b, k) => { b.dataset.ink = k; pintar(k, b); };
   const pintarTodo = () => { document.querySelectorAll('[data-ink]').forEach(b => pintar(b.dataset.ink, b)); marco(); };
-  // ----- lo elegido con el lazo: un marco con un asa en la esquina para agrandarlo o achicarlo; con dos dedos, lo mismo -----
+  // ----- lo elegido con el lazo: un marco con un asa en la esquina para agrandarlo o achicarlo y otra arriba para girarlo; con dos dedos, las dos cosas -----
   const ASA = 26;
   function marco(oculto) {
     const sv = document.querySelector('#lazo'); if (!sv) return; let m = sv.querySelector('.marco'); const c = !oculto && elegidos.length && cajaElegidos();
     if (!c) { m?.remove(); return; }
-    if (!m) { m = document.createElementNS(NS, 'g'); m.setAttribute('class', 'marco'); m.innerHTML = '<rect class="caja"/><circle class="asa" r="9"/>'; sv.append(m); }
-    const [r, a] = m.children; r.setAttribute('x', c.l); r.setAttribute('y', c.t); r.setAttribute('width', c.r - c.l); r.setAttribute('height', c.b - c.t); a.setAttribute('cx', c.r); a.setAttribute('cy', c.b);
+    if (!m) { m = document.createElementNS(NS, 'g'); m.setAttribute('class', 'marco'); m.innerHTML = '<rect class="caja"/><circle class="asa" r="9"/><line class="palo"/><g class="gira"><circle class="asa" r="14"/><path d="M5.500 -3.500A6.500 6.500 0 1 0 6.500 1.500M6 -7.500V-3H1.500"/></g>'; sv.append(m); }
+    const [r, a, l, g] = m.children, q = asaGira(c); r.setAttribute('x', c.l); r.setAttribute('y', c.t); r.setAttribute('width', c.r - c.l); r.setAttribute('height', c.b - c.t); a.setAttribute('cx', c.r); a.setAttribute('cy', c.b);
+    l.setAttribute('x1', q[0]); l.setAttribute('x2', q[0]); l.setAttribute('y1', q[2]); l.setAttribute('y2', q[1]); g.setAttribute('transform', `translate(${q[0]} ${q[1]})`);
   }
+  // El asa de girar va arriba del marco; si ahí no se ve, abajo.
+  const asaGira = c => { const r = A.$('main').getBoundingClientRect(), x = Math.max(r.left + 20, Math.min(r.right - 20, (c.l + c.r) / 2)); return c.t - 54 > r.top ? [x, c.t - 36, c.t] : [x, Math.min(r.bottom - 20, c.b + 36), c.b]; };
+  const enGira = e => { const c = elegidos.length && cajaElegidos(); if (!c) return null; const q = asaGira(c); return Math.hypot(e.clientX - q[0], e.clientY - q[1]) < ASA ? c : null; };
+  const recto = a => { const v = Math.round(a / 90) * 90; return Math.abs(a - v) < 4 ? v : a; };      // cerca de derecho, se endereza solo
   const enAsa = e => { const c = elegidos.length && cajaElegidos(); return c && Math.hypot(e.clientX - c.r, e.clientY - c.b) < ASA ? c : null; };
-  function verEscala(ax, ay, f) {          // mientras se arrastra: solo se ve, todavía no se guarda
+  function verEscala(ax, ay, f, a = 0) {          // mientras se arrastra: solo se ve, todavía no se guarda
     document.querySelectorAll('.ink .sl').forEach(p => { const b = p.closest('[data-ink]'), s = escala(b), q = b.getBoundingClientRect(), x = (ax - q.left) / s, y = (ay - q.top) / s;
-      p.setAttribute('transform', `translate(${x} ${y}) scale(${f}) translate(${-x} ${-y})`); });
+      p.setAttribute('transform', `translate(${x} ${y}) rotate(${a}) scale(${f}) translate(${-x} ${-y})`); });
   }
-  function escalar(ax, ay, f) {
-    if (!f || Math.abs(f - 1) < .01) { document.querySelectorAll('.ink .sl').forEach(p => p.removeAttribute('transform')); return marco(); }
-    const ks = [...new Set(elegidos.map(e => e.k))]; A.recordar(ks.map(k => ['ink:' + k, de(k)]));
+  function escalar(ax, ay, f, a = 0) {
+    if (!f || Math.abs(f - 1) < .01 && Math.abs(a % 360) < .5) { document.querySelectorAll('.ink .sl').forEach(p => p.removeAttribute('transform')); return marco(); }
+    const si = Math.sin(a * Math.PI / 180) * f, co = Math.cos(a * Math.PI / 180) * f, ks = [...new Set(elegidos.map(e => e.k))]; A.recordar(ks.map(k => ['ink:' + k, de(k)]));
     mover((s, b) => { const z = escala(b), q = b.getBoundingClientRect(), x = (ax - q.left) / z, y = (ay - q.top) / z;
-      return { ...suelto(s), w: s.w * f, p: escribir(puntos(s).map(p => [x + (p[0] - x) * f, y + (p[1] - y) * f, p[2]]), s.e) }; });
+      return { ...suelto(s), w: s.w * f, p: escribir(puntos(s).map(p => [x + (p[0] - x) * co - (p[1] - y) * si, y + (p[0] - x) * si + (p[1] - y) * co, p[2]]), s.e) }; });
     marco();
   }
   const tope = f => Math.min(6, Math.max(.15, f));
@@ -125,11 +130,13 @@ const T = (() => {
   // La izquierda y las lecturas son una sola cosa: el mismo aumento y el mismo desplazamiento. Lo que ganan o pierden las dos se lo pasan a la derecha.
   // Más allá del 100 % crecen de verdad: si no entran, la página se desplaza también hacia los costados, y las tres columnas crecen parejas.
   const CHICO = .2, GRANDE = 4, entre = t => Math.min(GRANDE, Math.max(CHICO, t));
-  function par(cs, t = pref.tam) {
+  // La derecha tiene su propio tamaño; la izquierda y las lecturas comparten el otro.
+  const tamDe = id => id === 'der' ? pref.tamD || pref.tam : pref.tam;
+  function par(cs, t = pref.tam, tD = 1) {
     const m = A.$('main').clientWidth, M = m - TIRA * cs.length, pc = relleno(A.$('#centro')), pi = relleno(A.$('#der')), d = cs.includes('der') ? 0 : PARTES.der;
     const n = Math.max(Math.floor((m / 3.8 - pi) / Math.min(1.5, (m * 1.7 / 3.8 - pc) / ANCHO)), Math.min(ANCHO, pideDe(A.$('#izq .pag'))));
     const P1 = pc + pi + Math.min(1, t) * (M * 2.7 / (2.7 + d) - pc - pi), z = Math.min(2, (P1 - pc - pi) / (ANCHO + n)) * Math.max(1, t), P = Math.round(Math.max(P1, z * (ANCHO + n) + pc + pi)), centro = Math.round(ANCHO * z + pc);
-    return { n, z, centro, izq: P - centro, der: d ? Math.max(M - P, Math.round((M - P1) * Math.max(1, t))) : 0, pi };
+    return { n, z, centro, izq: P - centro, der: d ? Math.max(M - P, Math.round((M - P1) * Math.max(1, tD))) : 0, pi };
   }
   function normal(c) { const q = par([], 1); return q[c.id] - q.pi; }        // el ancho útil que tendría con las tres columnas abiertas y las letras al 100 %
   function util1(c) {                      // el que tiene con las columnas que hay abiertas y las letras al 100 %
@@ -140,14 +147,19 @@ const T = (() => {
   const veces = c => cerradas().length && c.id === 'der' && util(c) > 0 || cerradas().includes('centro') && util(c) > 0 ? Math.min(MAXIMO, Math.max(1, util1(c) / normal(c))) : 1;
   const baseGlosa = b => { const s = b.closest('section'); return s.id === 'izq' && varias() ? (A.$('main').clientWidth / 3.8 - relleno(A.$('#der'))) / ANCHO_PAG : base(s); };   // la ventana de referencias no cambia de tamaño con las columnas
   // El aumento de las tarjetas de los costados y de la ventana de referencias: la ventana crece hasta donde entra en la pantalla.
-  const zVers = s => { if (!varias() || s.id !== 'izq') return pref.tam * veces(s); const m = A.$('main').clientWidth, a = Math.max(300, m / 3.8 + 2) - 32; return Math.max(.5, Math.min(1.5, (m - 48) / a, pref.tam)); };
+  // Una hoja maximizada llena el ancho aunque lo escrito sea ancho, sin pasar de una vez y media la letra de siempre.
+  const llena = (c, re) => { const n = normal(c) / re, k = veces(c); return k > 1 ? Math.max(n * k, Math.min(n * util1(c) / normal(c), base(c) * MAXIMO)) : n; };
+  const zVers = s => { if (!varias() || s.id !== 'izq') return tamDe(s.id) * veces(s); const m = A.$('main').clientWidth, a = Math.max(300, m / 3.8 + 2) - 32; return Math.max(.5, Math.min(1.5, (m - 48) / a, pref.tam)); };
   const renglon = b => +b.dataset.re || anchoDe(b);   // hasta dónde llega el renglón: no cambia al maximizar
   function columnas(cs) { pref.cols = cs; guardarPref(); ajustar(); }
-  function hoja(b) {
+  function hoja(b, quieta) {
     const c = b.parentNode, w = util(c), ancha = b.classList.contains('ancha'); if (w <= 0) return;
     if (ancha) { b.style.zoom = varias() ? zoom : Math.min(1.5, w / ANCHO) * pref.tam; return; }
+    const tt = tamDe(c.id);
     const t = A.texto(b), v = varias(), uno = pideDe(b), re = v && junto(b) ? Math.max(uno, par([]).n) : Math.round(Math.max(uno, v ? normal(c) / base(c) : ANCHO_PAG)),   // el renglón de siempre, con las tres columnas abiertas
-      une = v && junto(b) && !cerradas().includes('centro') && re * zoom <= w + 8, z = une ? zoom : v ? normal(c) / re * veces(c) * pref.tam : w / re * pref.tam, an = Math.max(re, une ? Math.floor(w / zoom) : Math.round(w / z));
+      une = v && junto(b) && !cerradas().includes('centro') && re * zoom <= w + 8, z = une ? zoom : v ? llena(c, re) * tt : w / re * tt, an = Math.max(re, une ? Math.floor(w / zoom) : Math.round(w / z));
+    const que = b.dataset.ink + ' ' + (t || 0); if (quieta && !une && b.dataset.que === que && uno > +b.dataset.re && uno <= +b.dataset.an) return;   // si escribe más a la derecha y hay papel, la hoja no cambia de tamaño bajo el lápiz
+    b.dataset.que = que;
     b.dataset.an = an; b.dataset.re = re; b.style.width = an + 'px'; b.style.zoom = une || !v ? z : w / an;   // unida: el mismo aumento que las lecturas, así cada nota sigue a la altura de su texto
     b.querySelector('.ed').style.width = t ? t + 'px' : an > re ? re + 'px' : '';   // con algo dibujado, los renglones no se mueven
   }
@@ -155,13 +167,16 @@ const T = (() => {
     const m = A.$('main'), v = varias(), tam = Math.min(1, pref.tam), pad = v ? A.$('#centro').clientWidth - util(A.$('#centro')) : 0, cs = cerradas(), ab = Object.keys(PARTES).filter(x => !cs.includes(x)), sola = v && ab.join() === 'centro';
     const M = m.clientWidth - TIRA * cs.length, suma = ab.reduce((n, x) => n + PARTES[x], 0); ['izq', 'centro', 'der'].forEach(x => document.body.classList.toggle('sin-' + x, cs.includes(x)));
     m.style.setProperty('--c', v && tam < 1 ? Math.round((M * 1.7 / suma - pad) * tam + pad) + 'px' : (1.7 * Math.max(1, pref.tam)).toFixed(2) + 'fr'); m.style.setProperty('--tam', tam);
-    const dos = v && ab.includes('izq') && ab.includes('centro') ? par(cs) : null;
+    const dos = v && ab.includes('izq') && ab.includes('centro') ? par(cs, pref.tam, tamDe('der')) : null;
     const an = dos ? { izq: ab.includes('der') ? dos.izq + 'px' : 'minmax(0,1fr)', centro: dos.centro + 'px', der: 'minmax(0,1fr)' } : { izq: 'minmax(0,1fr)', centro: sola ? 'minmax(0,1fr)' : `minmax(0,${m.style.getPropertyValue('--c')})`, der: 'minmax(0,1.1fr)' };
-    if (dos && pref.tam > 1) Object.assign(an, { izq: Math.max(dos.izq, M - dos.centro - dos.der) + 'px', der: dos.der + 'px' });
-    const zs = v && !dos && pref.tam > 1 ? Math.min(1.5, ((ab.includes('centro') ? M * PARTES.centro / suma : M) - pad) / ANCHO) * pref.tam : 0;   // agrandada, con alguna columna minimizada
-    if (zs && ab.includes('centro')) { const wc = Math.round(Math.max(ANCHO * zs + pad, M * PARTES.centro / suma)); an.centro = wc + 'px'; an.der = Math.max(M - wc, Math.round(M * PARTES.der / suma * pref.tam)) + 'px'; }
-    else if (zs) ab.forEach(x => { an[x] = Math.round(M * pref.tam * PARTES[x] / suma) + 'px'; });
-    document.body.classList.toggle('ampliada', pref.tam > 1);
+    const mayor = Math.max(...ab.map(tamDe)) > 1;
+    if (dos && mayor) Object.assign(an, { izq: Math.max(dos.izq, M - dos.centro - dos.der) + 'px', der: dos.der + 'px' });
+    const zs = v && !dos && ab.includes('centro') && pref.tam > 1 ? Math.min(1.5, (M * PARTES.centro / suma - pad) / ANCHO) * pref.tam : 0;   // agrandada, con alguna columna minimizada
+    if (v && !dos && mayor) {
+      if (ab.includes('centro')) { const wc = Math.round(zs ? Math.max(ANCHO * zs + pad, M * PARTES.centro / suma) : (M * PARTES.centro / suma - pad) * tam + pad); an.centro = wc + 'px'; an.der = Math.max(M - wc, Math.round(M * PARTES.der / suma * tamDe('der'))) + 'px'; if (sola) an.centro = Math.max(M, wc) + 'px'; }
+      else ab.forEach(x => { an[x] = Math.round(M * Math.max(1, tamDe(x)) * PARTES[x] / suma) + 'px'; });
+    }
+    document.body.classList.toggle('ampliada', mayor);
     document.body.style.setProperty('--cols', Object.keys(an).map(x => cs.includes(x) ? TIRA + 'px' : an[x]).join(' '));
     const c = document.querySelector('#centro'), e = getComputedStyle(c), w = c.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight);
     if (w > 0) { zoom = dos ? dos.z : zs ? zs : sola ? Math.min(w / ANCHO, 1.5 * pref.tam) : Math.min(1.5, w / ANCHO) * (v ? 1 : pref.tam); document.querySelector('#hoja').style.zoom = zoom; m.style.setProperty('--z', zoom); }
@@ -254,7 +269,8 @@ const T = (() => {
     try { e.target.closest('main').setPointerCapture(e.pointerId); } catch {}
     if (h === 'borra') return borrar(e);
     if (h === 'lazo') {
-      const c = cajaElegidos(), asa = enAsa(e);
+      const c = cajaElegidos(), gira = enGira(e), asa = enAsa(e);
+      if (gira) { const ax = (gira.l + gira.r) / 2, ay = (gira.t + gira.b) / 2; Object.assign(gesto, { h: 'girar', ax, ay, a0: Math.atan2(e.clientY - ay, e.clientX - ax), a: 0 }); marco(true); return; }
       if (asa) { const ax = asa.l + 14, ay = asa.t + 14; Object.assign(gesto, { h: 'escala', ax, ay, d0: Math.hypot(e.clientX - ax, e.clientY - ay) || 1, f: 1 }); marco(true); return; }
       if (c && e.clientX > c.l && e.clientX < c.r && e.clientY > c.t && e.clientY < c.b) { gesto.h = 'mover'; gesto.x = e.clientX; gesto.y = e.clientY; elegidos.forEach(x => guardaAntes(x.k)); }
       else { soltar(); gesto.ps = [[e.clientX, e.clientY]]; }
@@ -332,6 +348,7 @@ const T = (() => {
     if (g.h === 'laser') { g.ps.push([e.clientX, e.clientY]); return g.el.setAttribute('d', linea(g.ps)); }
     if (g.h === 'espacio') { g.n = Math.round((e.clientY - g.y) / escala(g.b) / 26); return guia(e.clientY); }
     if (g.h === 'escala') { g.f = tope(Math.hypot(e.clientX - g.ax, e.clientY - g.ay) / g.d0); return verEscala(g.ax, g.ay, g.f); }
+    if (g.h === 'girar') { g.a = recto((Math.atan2(e.clientY - g.ay, e.clientX - g.ax) - g.a0) * 180 / Math.PI); return verEscala(g.ax, g.ay, 1, g.a); }
     if (g.h === 'mover') { marco(true); const dx = e.clientX - g.x, dy = e.clientY - g.y; g.dx = dx; g.dy = dy; document.querySelectorAll('.ink .sl').forEach(p => { const s = escala(p.closest('[data-ink]')); p.setAttribute('transform', `translate(${dx / s} ${dy / s})`); }); return; }
     const evs = e.getCoalescedEvents?.() || []; (evs.length ? evs : [e]).forEach(x => {
       const p = g.h === 'lazo' ? [x.clientX, x.clientY] : enBloque(g, x), z = g.ps.at(-1);
@@ -355,6 +372,7 @@ const T = (() => {
       A.contexto(); if (pendiente) { const f = pendiente; pendiente = null; f(); } return;
     }
     if (g.h === 'escala') return escalar(g.ax, g.ay, g.f);
+    if (g.h === 'girar') return escalar(g.ax, g.ay, 1, g.a);
     if (g.h === 'mover') { if (!g.dx && !g.dy) return marco(); mover((s, b) => { const z = escala(b); return { ...suelto(s), p: escribir(puntos(s).map(p => [p[0] + g.dx / z, p[1] + g.dy / z, p[2]]), s.e) }; }); marco(); }
     else if (g.s) {
       const largo = Math.hypot(g.ps[0][0] - g.ps.at(-1)[0], g.ps[0][1] - g.ps.at(-1)[1]);
@@ -411,7 +429,7 @@ const T = (() => {
   // ----- barra -----
   function abrir(si) { A.$('#panel').hidden = !si; A.$('#puntos').setAttribute('aria-expanded', si); }
   function aspecto() {
-    A.$('#tam').textContent = Math.round(pref.tam * 100) + ' %';
+    A.$('#tam').textContent = Math.round(pref.tam * 100) + ' %' + (tamDe('der') === pref.tam ? '' : ' · notas ' + Math.round(tamDe('der') * 100) + ' %');
     document.documentElement.dataset.tema = pref.tema; A.$$('[data-tema]', A.$('#tema')).forEach(b => b.setAttribute('aria-pressed', b.dataset.tema === pref.tema)); ajustar();
   }
   const guardarPref = () => A.local('pref', pref);
@@ -452,29 +470,34 @@ const T = (() => {
     a.$$('[data-bloque]').forEach(b => bloque(b, a.lectio + '_' + b.dataset.bloque));
     a.$('#puntos').onclick = () => abrir(a.$('#panel').hidden); a.$('#cerrar').onclick = () => abrir(false); 
     addEventListener('keydown', e => { if (e.key === 'Escape') abrir(false); });
-    const paso = d => { const t = pref.tam + d * .01, p = t < 1 ? .1 : t < 2 ? .2 : .5, r = m.getBoundingClientRect(); poneTam((d > 0 ? Math.floor(pref.tam / p + 1.001) : Math.ceil(pref.tam / p - 1.001)) * p, r.top + r.height / 2, r.left + r.width / 2); guardarPref(); }; a.$('#menos').onclick = () => paso(-1); a.$('#mas').onclick = () => paso(1);
+    const sig = (t, d) => { const p = t + d * .01 < 1 ? .1 : t + d * .01 < 2 ? .2 : .5; return (d > 0 ? Math.floor(t / p + 1.001) : Math.ceil(t / p - 1.001)) * p; };
+    const paso = d => { const r = m.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, D = sig(tamDe('der'), d); pref.tamD = tamDe('der'); poneTam(sig(pref.tam, d), y, x, 'centro'); poneTam(D, y, x, 'der'); cual = ''; cuanto(); guardarPref(); };   // A− y A+: las tres columnas
+    a.$('#menos').onclick = () => paso(-1); a.$('#mas').onclick = () => paso(1);
     a.$('#tema').onclick = e => { const b = e.target.closest('button'); if (b) { pref.tema = b.dataset.tema; guardarPref(); aspecto(); } }; aspecto();
     // Con dos dedos cambia el tamaño de las lecturas, con un cartelito del porcentaje.
-    const m = a.$('main'), op = { passive: false }, z = a.$('#zoom'); let pz = null, rz = 0, reloj = 0;
-    const cuanto = () => { z.hidden = false; z.firstChild.textContent = Math.round(pref.tam * 100) + ' %'; clearTimeout(reloj); reloj = setTimeout(() => { z.hidden = true; }, 2200); };
+    const m = a.$('main'), op = { passive: false }, z = a.$('#zoom'); let pz = null, rz = 0, reloj = 0, cual = '';   // cual: la columna que se está agrandando
+    const cuanto = () => { z.hidden = false; z.firstChild.textContent = (cual === 'der' && varias() ? 'Notas ' : '') + Math.round(tamDe(cual) * 100) + ' %'; clearTimeout(reloj); reloj = setTimeout(() => { z.hidden = true; }, 2200); };
     // Lo que está bajo los dedos queda bajo los dedos, también hacia los costados.
-    const poneTam = (v, y, x) => {
-      v = entre(Math.round(v * 50) / 50); if (v === pref.tam) return cuanto();
-      const vis = [...document.querySelectorAll('#hoja,.pag:not(.ancha)')].filter(n => n.getBoundingClientRect().width), h = vis.find(n => n.id === 'hoja') || vis[0]; if (!h) { pref.tam = v; aspecto(); return cuanto(); }
-      const c = varias() ? m : h.closest('section'), n = vis.find(q => { const r = q.closest('section').getBoundingClientRect(); return x >= r.left && x <= r.right; }) || h, u = h.getBoundingClientRect(), q = n.getBoundingClientRect(), z = escala(h.id === 'hoja' ? h.querySelector('[data-ink]') : h), fy = (y - u.top) / z, fx = (x - q.left) / q.width;
-      pref.tam = v; aspecto();
-      const z2 = escala(h.id === 'hoja' ? h.querySelector('[data-ink]') : h), q2 = n.getBoundingClientRect(); c.scrollTop += h.getBoundingClientRect().top + fy * z2 - y; c.scrollLeft += q2.left + fx * q2.width - x; cuanto(); };
+    const columnaEn = x => ['izq', 'centro', 'der'].find(i => { const r = a.$('#' + i).getBoundingClientRect(); return r.width && x >= r.left && x <= r.right; }) || 'centro';
+    const poneTam = (v, y, x, col = columnaEn(x)) => {
+      cual = col === 'der' ? 'der' : ''; const antes = tamDe(cual); v = entre(Math.round(v * 50) / 50); if (v === antes) return cuanto();
+      const pon = () => { if (cual) pref.tamD = v; else { pref.tamD = tamDe('der'); pref.tam = v; } aspecto(); };
+      const vis = [...document.querySelectorAll('#hoja,.pag:not(.ancha)')].filter(n => n.getBoundingClientRect().width), de = i => vis.find(n => n.closest('section').id === i), n = de(col) || (cual ? null : de('centro') || de('izq')); if (!n) { pon(); return cuanto(); }
+      const h = cual ? n : de('centro') || n, c = varias() && !cual ? m : h.closest('section'), lado = varias() ? m : c, esc = () => escala(h.id === 'hoja' ? h.querySelector('[data-ink]') : h), u = h.getBoundingClientRect(), q = n.getBoundingClientRect(), fy = (y - u.top) / esc(), fx = (x - q.left) / escala(n.id === 'hoja' ? n.querySelector('[data-ink]') : n);
+      pon();
+      c.scrollTop += h.getBoundingClientRect().top + fy * esc() - y; lado.scrollLeft += n.getBoundingClientRect().left + fx * escala(n.id === 'hoja' ? n.querySelector('[data-ink]') : n) - x; cuanto(); };
     const sep = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const angulo = t => Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX) * 180 / Math.PI;
     let pe = null;
     m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || herr !== 'lazo' || !elegidos.length) return;
       if (gesto) { document.querySelectorAll('.ink .sl').forEach(p => p.removeAttribute('transform')); gesto = null; }   // el primer dedo había empezado a mover
-      const c = cajaElegidos(); pe = { d: sep(e.touches), ax: (c.l + c.r) / 2, ay: (c.t + c.b) / 2, f: 1 }; marco(true); hizo = true; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, op);
-    m.addEventListener('touchmove', e => { if (!pe || e.touches.length !== 2) return; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); pe.f = tope(sep(e.touches) / pe.d); verEscala(pe.ax, pe.ay, pe.f); }, op);
-    ['touchend', 'touchcancel'].forEach(t => m.addEventListener(t, e => { if (!pe || e.touches.length >= 2) return; const x = pe; pe = null; escalar(x.ax, x.ay, x.f); setTimeout(() => { hizo = false; }, 300); }));
-    m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || gesto || pe || document.body.classList.contains('fija')) return; pz = { d: sep(e.touches), t: pref.tam }; if (e.cancelable) e.preventDefault(); }, op);
-    m.addEventListener('touchmove', e => { if (!pz || e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); const k = sep(e.touches) / pz.d, y = (e.touches[0].clientY + e.touches[1].clientY) / 2, x = (e.touches[0].clientX + e.touches[1].clientX) / 2; if (Math.abs(k - 1) < .04 && !pz.ya) return; pz.ya = true; cancelAnimationFrame(rz); rz = requestAnimationFrame(() => pz && poneTam(pz.t * k, y, x)); }, op);
+      const c = cajaElegidos(); pe = { d: sep(e.touches), g: angulo(e.touches), a: 0, ax: (c.l + c.r) / 2, ay: (c.t + c.b) / 2, f: 1 }; marco(true); hizo = true; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, op);
+    m.addEventListener('touchmove', e => { if (!pe || e.touches.length !== 2) return; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); pe.f = tope(sep(e.touches) / pe.d); let a = angulo(e.touches) - pe.g; a = ((a + 540) % 360 + 360) % 360 - 180; if (Math.abs(a) > 10) pe.gira = true;   /* hasta 10 grados es el temblor de los dedos */ pe.a = pe.gira ? recto(a) : 0; verEscala(pe.ax, pe.ay, pe.f, pe.a); }, op);
+    ['touchend', 'touchcancel'].forEach(t => m.addEventListener(t, e => { if (!pe || e.touches.length >= 2) return; const x = pe; pe = null; escalar(x.ax, x.ay, x.f, x.a); setTimeout(() => { hizo = false; }, 300); }));
+    m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || gesto || pe || document.body.classList.contains('fija')) return; const col = columnaEn((e.touches[0].clientX + e.touches[1].clientX) / 2); pz = { d: sep(e.touches), t: tamDe(col), col }; if (e.cancelable) e.preventDefault(); }, op);
+    m.addEventListener('touchmove', e => { if (!pz || e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); const k = sep(e.touches) / pz.d, y = (e.touches[0].clientY + e.touches[1].clientY) / 2, x = (e.touches[0].clientX + e.touches[1].clientX) / 2; if (Math.abs(k - 1) < .04 && !pz.ya) return; pz.ya = true; cancelAnimationFrame(rz); rz = requestAnimationFrame(() => pz && poneTam(pz.t * k, y, x, pz.col)); }, op);
     ['touchend', 'touchcancel'].forEach(t => m.addEventListener(t, e => { if (pz && e.touches.length < 2) { pz = null; guardarPref(); } }));
-    z.lastChild.onclick = () => { const r = m.getBoundingClientRect(); poneTam(1, r.top + r.height / 2, r.left + r.width / 2); guardarPref(); };
+    z.lastChild.onclick = () => { const r = m.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; pref.tamD = tamDe('der'); if (cual) poneTam(1, y, x, 'der'); else poneTam(1, y, x, 'centro'); guardarPref(); };
     m.addEventListener('pointerdown', e => { if (!gota) return; const f = gota; gota = null; e.stopPropagation(); e.preventDefault(); hizo = true; setTimeout(() => { hizo = false; }, 500); f(colorEn(e)); }, true);
     m.addEventListener('pointerdown', abajo); m.addEventListener('pointermove', mueve); m.addEventListener('pointerup', arriba); m.addEventListener('pointercancel', arriba);
     ['touchstart', 'touchmove'].forEach(t => m.addEventListener(t, e => { if (gesto && e.cancelable) e.preventDefault(); }, op));   // el lápiz escribe, el dedo desplaza

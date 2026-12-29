@@ -35,7 +35,7 @@ h1{font:600 32px/1.1 var(--serif);margin:4px 0 0}
 .hero p{font:italic 400 17px/1.35 var(--serif);margin:2px 0 14px}
 .hero #sub[hidden]+span{margin-top:14px}
 .hero span{display:block;border-top:1px solid var(--arco);padding-top:10px;font-size:14px;color:var(--soft)}
-.hero{position:relative;min-height:0}#icono[hidden],.hero:has(#icono:not([hidden]))>svg{display:none!important}.hero>svg{width:104px;flex:none;align-self:flex-end;display:block}#icono{width:104px;flex:none;align-self:stretch;margin-top:-4px;padding:0;overflow:hidden;border-radius:52px 52px 0 0;position:relative;background:var(--arco)}#icono img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero{position:relative;min-height:0}#icono[hidden],.hero:has(#icono:not([hidden]))>svg:not(.ink){display:none!important}.hero>svg:not(.ink){width:104px;flex:none;align-self:flex-end;display:block}#icono{width:104px;flex:none;align-self:stretch;margin-top:-4px;padding:0;overflow:hidden;border-radius:52px 52px 0 0;position:relative;background:var(--arco)}#icono img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #dia{display:inline!important;border:0!important;padding:0!important;color:inherit!important}#bio{display:inline;padding:0;color:var(--blue);font-size:inherit}#bio:not([hidden])::before{content:" · ";color:var(--ink);white-space:pre}#bio[hidden]{display:none}#tit.bio{cursor:pointer}
 h2{font:600 22px/1.2 var(--serif);margin:0}
 h3{font-size:14px;font-weight:600;color:var(--soft);margin:22px 0 8px}
@@ -190,7 +190,7 @@ span[data-h=verde]{background:light-dark(#cdf0d3,#1f5a2e)}span[data-h=celeste]{b
 @media(min-width:700px){.sin-centro #centro,.sin-der #der{display:none}:is(.sin-izq .tira[data-col=izq],.sin-centro .tira[data-col=centro],.sin-der .tira[data-col=der]){display:flex;align-items:flex-start}
 main:has(#der .vers:not(:empty):not(.sola)) .tira[data-col=der]::after{content:"";position:absolute;top:2px;left:50%;width:7px;height:7px;margin-left:-4px;border-radius:50%;background:var(--btn)}
 .sin-izq.sin-der #hablan{width:calc(420px*var(--z,1));max-width:100%;margin-inline:auto}body.solo #flota{margin-top:48px}}
-@media(max-width:699px){#cols{display:none}body.ampliada main>section,body.ampliada .panel{overflow-x:auto}}@media(min-width:700px){body.ampliada:not(.fija) main{overflow-x:auto}#cols{overflow:hidden}}
+@media(max-width:699px){#cols{display:none}body.ampliada main>section,body.ampliada .panel{overflow-x:auto}}@media(min-width:700px){body.ampliada:not(.fija) main{overflow-x:auto}#der{overscroll-behavior:auto contain}#cols{overflow:hidden}#cols>div{overflow:clip}#cols button{position:sticky;right:44px;background:inherit}#cols button:last-child{right:0}}
 /* Los pasajes y los Padres flotan sobre la hoja: al aparecer o irse, lo escrito queda quieto. */
 main>section{isolation:isolate;overflow-anchor:none}
 .panel{position:sticky;top:0;z-index:6;margin:0 -16px;padding:0 16px;background:var(--bg);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;max-height:calc(var(--alto,600px)*var(--parte,.72))}
@@ -211,7 +211,7 @@ main>section{isolation:isolate;overflow-anchor:none}
 .mia [data-ph]:empty::before{content:attr(data-ph);color:var(--soft);font-weight:400}
 #lienzo{position:fixed;pointer-events:none;z-index:5}#vivo{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 #lazo{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
-#lazo .caja{fill:none;stroke:var(--btn);stroke-width:1;stroke-dasharray:3 4;opacity:.7}#lazo .asa{fill:var(--card);stroke:var(--btn);stroke-width:2.5}
+#lazo .caja{fill:none;stroke:var(--btn);stroke-width:1;stroke-dasharray:3 4;opacity:.7}#lazo .palo{stroke:var(--btn);stroke-width:1.5;opacity:.7}#lazo .gira path{fill:none;stroke:var(--btn);stroke-width:1.8;stroke-dasharray:none;stroke-linecap:round;stroke-linejoin:round}#lazo .asa{fill:var(--card);stroke:var(--btn);stroke-width:2.5}
 #lazo path{fill:none;stroke:var(--btn);stroke-width:2;stroke-dasharray:6 5}#lazo .las{stroke-dasharray:none;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(255,60,40,.7))}#lazo .ido{opacity:0;transition:opacity 1.200s .4s}
 body:not([data-h=texto]):not([data-h=leer]) :is(#centro,.mano,.pag){user-select:none;-webkit-user-select:none;cursor:crosshair}
 .mano{border-top:1px solid var(--line);background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% 34px;background-position:0 33px;overflow:hidden}
