@@ -9,6 +9,7 @@ Lectio divina de los domingos, en tres columnas, como una página glosada mediev
 - **Sin conexión:** la primera vez se descarga entera. Después anda sin internet.
 - **Notas al margen:** lo que escribís en la hoja de la izquierda acompaña a su lectura: si abrís u ocultás otra lectura, se corre con su texto, y se oculta cuando su lectura está oculta.
 - **Padres de la Iglesia:** en la tablet o la compu van al pie de la ventana de las referencias, solo con su título. Al tocarlo se abre ahí mismo.
+- **Columna derecha:** queda libre para tus notas; la cita del versículo aparece arriba solo si escribiste algo tuyo en él.
 - **Copiar varios versículos:** Ctrl (o Cmd) y clic en cada uno, o en la tablet mantené apretado el número de un versículo y después tocá los otros. Se copian en orden, con su cita.
 - **Escribir con el dedo o el mouse:** el botón de la mano, al lado del lazo. Con el dedo prendido, para mover la hoja volvé al teclado.
 - **Agrandar o achicar con el lazo:** rodeá lo escrito y arrastrá el círculo de la esquina, o abrí y cerrá dos dedos encima.
