@@ -333,7 +333,8 @@ function pintarLados() {
   if (G.k() && sel && G.k() !== sel) G.cerrar(); else G.cerrarNota();
   lado($('#refs'), 'r', L.refs, (d, id) => ({ id, titulo: d[1], ps: [d[2]], url: J + d[3] }), 'i');
   lado($('#notas'), 'p', ancha.matches ? [] : L.padres, comoPadre, 'd'); padres($('#padres'));
-  T.glosa($('#refs'), sel && `${L.id}_ri.${sel}`); T.glosa($('#notas'), sel && `${L.id}_rd.${sel}`);
+  if (ancha.matches && $('#notas').children.length === 1 && $('#notas > .cab')) $('#notas').replaceChildren();   // sin nada suyo de ese versículo, la columna derecha no muestra el recuadro con la cita
+  const sola = !$('#notas').children.length; T.glosa($('#refs'), sel && `${L.id}_ri.${sel}`); T.glosa($('#notas'), sel && `${L.id}_rd.${sel}`); $('#notas').classList.toggle('sola', sola);
   if (!G.k()) pintada();
   T.medir(); pintarMas(); [...vivos].forEach(([k, h]) => { if (k.startsWith('card-') && !h.isConnected && !relojes[k]) vivos.delete(k); });
 }

@@ -188,13 +188,13 @@ span[data-h=verde]{background:light-dark(#cdf0d3,#1f5a2e)}span[data-h=celeste]{b
 #cols button{width:44px;height:38px;display:grid;place-items:center;padding:0;color:var(--soft);flex:none}#cols svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .tira{display:none;position:sticky;top:0;align-self:start;height:var(--vista,100vh);background:var(--perg);color:var(--soft);border-inline:1px solid var(--line);padding:14px 0}.tira span{writing-mode:vertical-rl;margin:0 auto;font:600 16px/1 var(--serif)}
 @media(min-width:700px){.sin-centro #centro,.sin-der #der{display:none}:is(.sin-izq .tira[data-col=izq],.sin-centro .tira[data-col=centro],.sin-der .tira[data-col=der]){display:flex;align-items:flex-start}
-main:has(#der .vers:not(:empty)) .tira[data-col=der]::after{content:"";position:absolute;top:2px;left:50%;width:7px;height:7px;margin-left:-4px;border-radius:50%;background:var(--btn)}
+main:has(#der .vers:not(:empty):not(.sola)) .tira[data-col=der]::after{content:"";position:absolute;top:2px;left:50%;width:7px;height:7px;margin-left:-4px;border-radius:50%;background:var(--btn)}
 .sin-izq.sin-der #hablan{width:calc(420px*var(--z,1));max-width:100%;margin-inline:auto}body.solo #flota{margin-top:48px}}
 @media(max-width:699px){#cols{display:none}}
 /* Los pasajes y los Padres flotan sobre la hoja: al aparecer o irse, lo escrito queda quieto. */
 main>section{isolation:isolate;overflow-anchor:none}
 .panel{position:sticky;top:0;z-index:6;margin:0 -16px;padding:0 16px;background:var(--bg);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;max-height:calc(var(--alto,600px)*var(--parte,.72))}
-.panel:has(.vers:not(:empty)){padding-top:10px;border-bottom:1px solid var(--line);box-shadow:0 8px 14px -12px rgba(40,20,10,.35)}.panel>.vers:last-child:not(:empty){border-bottom:0;margin-bottom:0}
+.panel:has(.vers:not(:empty):not(.sola)){padding-top:10px;border-bottom:1px solid var(--line);box-shadow:0 8px 14px -12px rgba(40,20,10,.35)}.panel>.vers:last-child:not(:empty){border-bottom:0;margin-bottom:0}#notas.sola{padding:0;margin:0;border:0}
 #izq,#der{display:flex;flex-direction:column}#izq>*,#der>*{flex:none}.mas{margin-top:auto}
 .pag{width:240px;min-height:900px;display:grid}.pag.ancha{width:420px;min-height:420px}
 #hablan{border-top:1px solid var(--line);margin-top:28px;padding-top:22px;scroll-margin-top:0}#hablan h2{margin:0 0 14px;color:var(--ink);font:600 calc(22px*var(--z,1))/1.2 var(--serif);text-wrap:balance}
