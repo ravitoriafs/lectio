@@ -15,6 +15,8 @@ const T = (() => {
   const escribir = (ps, e = 10) => ps.map(p => `${Math.round(p[0] * e)} ${Math.round(p[1] * e)} ${Math.round(p[2] * e)}`).join(' ');   // e: con cuánta fineza se guarda; los trazos viejos no lo dicen y son de 10
   const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const de = k => tinta.get(k) || [];
+  const ve = s => !s.sg || !A?.oculto?.(s.sg);        // una nota de la hoja izquierda se oculta mientras su lectura está oculta (ver sigue.js)
+  const suelto = ({ sg, sy, ...s }) => s;             // al moverla a mano, se vuelve a ver junto a qué texto quedó
 
   // ----- dibujo -----
   const f = n => n.toFixed(1), f2 = n => n.toFixed(2);
@@ -73,7 +75,7 @@ const T = (() => {
     let svg = b.querySelector(':scope>.ink');
     if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'ink'); svg.setAttribute('aria-hidden', 'true'); svg.append(document.createElementNS(NS, 'g')); b.append(svg); }
     if (b.classList.contains('pag')) { crecer(b, k); hoja(b); }
-    svg.firstChild.replaceChildren(...[...de(k)].sort((x, y) => capa(x) - capa(y)).flatMap(s => {
+    svg.firstChild.replaceChildren(...de(k).filter(ve).sort((x, y) => capa(x) - capa(y)).flatMap(s => {
       const p = document.createElementNS(NS, 'path'), q = [p]; p.dataset.i = s.i; trazar(p, s);
       if (s.t === 'o') { const d = p.cloneNode(); d.setAttribute('class', 'oi'); d.style.stroke = ''; d.style.strokeWidth = s.w + 2.4; q.push(d); }
       if (s.n === 'lap' && (s.t === 'p' || !s.t) && !'rp'.includes(s.y || '-')) { const d = p.cloneNode(); d.setAttribute('class', 'lap grano'); if (s.y === 'f') { d.setAttribute('d', linea(puntos(s))); d.style.fill = ''; d.style.stroke = color(s.c); } if (s.a) d.style.opacity = Math.min(1, s.a * 1.1); d.style.strokeWidth = s.w * (s.y === 'f' ? .3 : .55); q.push(d); }
@@ -171,7 +173,7 @@ const T = (() => {
       const k = b.dataset.ink, ss = de(k); if (pref.solo && !ss.some(s => s.t === pref.solo)) return; if (!ss.length || !b.getBoundingClientRect().width) return;
       const [x, y] = local(b, e), r = radio / escala(b); let cambio = false; const queda = [];
       ss.forEach(s => {
-        if (pref.solo && s.t !== pref.solo) return queda.push(s);
+        if (!ve(s) || (pref.solo && s.t !== pref.solo)) return queda.push(s);
         const ps = puntos(s), R = r + s.w / 2, cerca = (a, c) => { const dx = c[0] - a[0], dy = c[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a[0] + t * dx - x, a[1] + t * dy - y) < R; };
         if (!ps.some((p, i) => cerca(p, ps[i + 1] || p))) return queda.push(s);
         cambio = true; if (pref.borra !== 'zona' || s.t === 't') return;
@@ -260,7 +262,7 @@ const T = (() => {
   let gota = null;                         // cuentagotas: el próximo toque en la hoja dice el color
   const gotero = f => { gota = f; };
   function colorEn(e) {
-    let c = null, d = 1e9; document.querySelectorAll('[data-ink]').forEach(b => { const r = b.getBoundingClientRect(); if (!r.width || e.clientX < r.left - 9 || e.clientX > r.right + 9 || e.clientY < r.top - 9 || e.clientY > r.bottom + 9) return; const [x, y] = local(b, e), z = escala(b); de(b.dataset.ink).forEach(s => { const ps = puntos(s); ps.forEach((p, i) => { const n = (lejos([p, ps[i + 1] || p], x, y) - s.w / 2) * z; if (n < 9 && n <= d) { d = n; c = s.c; } }); }); }); if (c) return c;
+    let c = null, d = 1e9; document.querySelectorAll('[data-ink]').forEach(b => { const r = b.getBoundingClientRect(); if (!r.width || e.clientX < r.left - 9 || e.clientX > r.right + 9 || e.clientY < r.top - 9 || e.clientY > r.bottom + 9) return; const [x, y] = local(b, e), z = escala(b); de(b.dataset.ink).filter(ve).forEach(s => { const ps = puntos(s); ps.forEach((p, i) => { const n = (lejos([p, ps[i + 1] || p], x, y) - s.w / 2) * z; if (n < 9 && n <= d) { d = n; c = s.c; } }); }); }); if (c) return c;
     const hex = v => { const m = v.match(/^rgba?\((\d+), (\d+), (\d+)(, 0)?\)$/); return m && !m[4] ? '#' + m.slice(1, 4).map(n => (+n).toString(16).padStart(2, '0')).join('') : null; };
     if (e.target.nodeName === 'IMG') try { const r = e.target.getBoundingClientRect(), cv = document.createElement('canvas'); cv.width = cv.height = 1; const g = cv.getContext('2d'); g.drawImage(e.target, (e.clientX - r.left) / r.width * e.target.naturalWidth, (e.clientY - r.top) / r.height * e.target.naturalHeight, 1, 1, 0, 0, 1, 1); const [a, b, f] = g.getImageData(0, 0, 1, 1).data; return hex(`rgb(${a}, ${b}, ${f})`); } catch { return null; }
     const p = document.caretPositionFromPoint?.(e.clientX, e.clientY), q = p ? null : document.caretRangeFromPoint?.(e.clientX, e.clientY), n = p?.offsetNode || q?.startContainer; if (n?.nodeType !== 3 || !n.data.trim()) return null;
@@ -295,12 +297,12 @@ const T = (() => {
     if (g.h === 'lazo') {
       document.querySelector('#lazo path').removeAttribute('d'); if (g.ps.length < 4) return;
       const dentro = (x, y) => { let d = false; for (let i = 0, j = g.ps.length - 1; i < g.ps.length; j = i++) { const [a, b] = g.ps[i], [c, h] = g.ps[j]; if ((b > y) !== (h > y) && x < (c - a) * (y - b) / (h - b) + a) d = !d; } return d; };
-      document.querySelectorAll('[data-ink]').forEach(b => { const r = b.getBoundingClientRect(), s = escala(b), k = b.dataset.ink; if (r.width) de(k).forEach(t => { const ps = puntos(t); if (ps.filter(p => dentro(r.left + p[0] * s, r.top + p[1] * s)).length > ps.length / 2) elegidos.push({ k, i: t.i }); }); });
+      document.querySelectorAll('[data-ink]').forEach(b => { const r = b.getBoundingClientRect(), s = escala(b), k = b.dataset.ink; if (r.width) de(k).filter(ve).forEach(t => { const ps = puntos(t); if (ps.filter(p => dentro(r.left + p[0] * s, r.top + p[1] * s)).length > ps.length / 2) elegidos.push({ k, i: t.i }); }); });
       const us = elegidos.map(x => de(x.k).find(s => s.i === x.i)?.u).filter(Boolean); hermanos(us).forEach(([k, xs]) => xs.forEach(s => { if (!elegidos.some(x => x.i === s.i)) elegidos.push({ k, i: s.i }); }));
       pintarTodo(); if (!elegidos.length) return A.avisar('No hay nada escrito a mano ahí adentro');
       A.contexto(); if (pendiente) { const f = pendiente; pendiente = null; f(); } return;
     }
-    if (g.h === 'mover') { if (!g.dx && !g.dy) return; mover((s, b) => { const z = escala(b); return { ...s, p: escribir(puntos(s).map(p => [p[0] + g.dx / z, p[1] + g.dy / z, p[2]]), s.e) }; }); }
+    if (g.h === 'mover') { if (!g.dx && !g.dy) return; mover((s, b) => { const z = escala(b); return { ...suelto(s), p: escribir(puntos(s).map(p => [p[0] + g.dx / z, p[1] + g.dy / z, p[2]]), s.e) }; }); }
     else if (g.s) {
       const largo = Math.hypot(g.ps[0][0] - g.ps.at(-1)[0], g.ps[0][1] - g.ps.at(-1)[1]);
       if (g.s.t === 't') {
@@ -416,8 +418,8 @@ const T = (() => {
     const ro = new ResizeObserver(ajustar); ['#centro', '#izq', '#der'].forEach(i => ro.observe(a.$(i))); ajustar(); mostrar();
   }
   // Lo que queda por debajo de una altura baja o sube junto.
-  const correr = (k, y, dy) => poner(k, de(k).map(s => { const ps = puntos(s); return Math.min(...ps.map(p => p[1])) >= y - 3 ? { ...s, p: escribir(ps.map(p => [p[0], p[1] + dy, p[2]]), s.e) } : s; }));
+  const correr = (k, y, dy) => poner(k, de(k).map(s => { const ps = puntos(s); return ve(s) && Math.min(...ps.map(p => p[1])) >= y - 3 ? { ...suelto(s), p: escribir(ps.map(p => [p[0], p[1] + dy, p[2]]), s.e) } : s; }));
   const quitar = (k, ss) => poner(k, de(k).filter(s => !ss.some(x => x.i === s.i)));
   return { columnas, renglon, glosa, pulir, pref: () => pref, cambiar: x => { Object.assign(pref, x); guardarPref(); mostrar(); }, herr: () => herr, lapiz, paleta, elegidos: () => elegidos, escala, anchoDe, caja, foto, quitar, correr, vaciar, crecer, nuevoId,
-    lectio: id => { A.lectio = id; A.$$('[data-bloque]').forEach(b => bloque(b, id + '_' + b.dataset.bloque)); P.vaciar(); }, nuevoTrazo, trazar, escribir, gotero, elegidosDe, estilar, iniciar, bloque, pintarTodo, medir, cargar, de, poner, soltar, accion, herramienta };
+    lectio: id => { A.lectio = id; A.$$('[data-bloque]').forEach(b => bloque(b, id + '_' + b.dataset.bloque)); P.vaciar(); }, nuevoTrazo, trazar, escribir, gotero, elegidosDe, estilar, iniciar, bloque, pintarTodo, medir, cargar, de, poner, soltar, accion, herramienta, puntos, ve, partes: u => hermanos([u]) };
 })();

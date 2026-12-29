@@ -290,7 +290,7 @@ function pintarLados() {
   if (!G.k()) pintada();
   T.medir(); pintarMas(); [...vivos].forEach(([k, h]) => { if (k.startsWith('card-') && !h.isConnected && !relojes[k]) vivos.delete(k); });
 }
-function pintar() { pintarCentro(); pintarLados(); mostrarQue(); }
+function pintar() { pintarCentro(); pintarLados(); mostrarQue(); S?.pedir(); }
 function pintarUni() { Object.keys(EDS).forEach(k => { const d = store.get(EDS[k]); ver(host(k), d?.runs || []); host(k).style.textAlign = d?.al || ''; }); editables(document.body.dataset.h); }
 function editables(h) {
   Object.keys(EDS).forEach(k => { host(k).blur(); host(k).contentEditable = listo && h === 'texto'; });
@@ -356,9 +356,9 @@ function espacio(b, k, y, n, cy) {
     if (o >= 0) { let v = 0; while (t[o - 1 - v] === '\n') v++; if (v < o) v--; n = -Math.min(-n, Math.max(0, v)); }
     if (!n) return avisar('Ahí no hay renglones vacíos para quitar');
   }
-  const objs = O.de(k).filter(d => d.y >= y - 3); recordar([[z, foto(z)], ['ink:' + k, T.de(k)], ...objs.map(d => ['doc:' + d.id, store.get(d.id)])]);
+  const objs = O.de(k).filter(d => d.y >= y - 3 && !S.oculto(d.sg)); recordar([[z, foto(z)], ['ink:' + k, T.de(k)], ...objs.map(d => ['doc:' + d.id, store.get(d.id)])]);
   if (o >= 0) ponRuns(z, n > 0 ? cambiarTrozo(rs, o, o, '\n'.repeat(n)) : cambiarTrozo(rs, o + n, o, ''));
-  objs.forEach(d => guardar(d.id, { ...store.get(d.id), y: d.y + n * 26 })); T.correr(k, y, n * 26); O.pintar(k, b);
+  objs.forEach(d => guardar(d.id, { ...store.get(d.id), y: d.y + n * 26, sg: '' })); T.correr(k, y, n * 26); O.pintar(k, b);
 }
 
 // ----- pantalla completa: solo las columnas y las herramientas de edición -----
@@ -520,12 +520,14 @@ function guardarCita(titulo, t, v) {
 let ultima; try { ultima = localStorage.getItem(ULTIMA); } catch {}
 cargarLectio(LECTIOS.find(l => l.id === ultima) || LECTIOS.find(l => l.cuando >= hoy()) || LECTIOS.at(-1));
 const G = Griego({ $, el, avisar, guardarCita, arriba: subirPaneles, enPanel, cambio: () => { if (!$('#palabra').firstChild) pintada(); $('#refs').classList.toggle('sigue', !!$('#palabra').firstChild); } });
-const O = Objetos({ $, $$, el, store, guardar, recordar, avisar, zona, ver, L, T, vivos, foto, volcar: () => { vaciarEds(); T.vaciar(); }, listo: () => listo, col: () => colAudio, relojes, guardarEd, fijar: k => fijarAncho(k) });
+let S = null;    // lo de la hoja izquierda acompaña a su texto, ver sigue.js
+const O = Objetos({ cambio: () => S?.pedir(), oculto: k => !!S?.oculto(k), $, $$, el, store, guardar, recordar, avisar, zona, ver, L, T, vivos, foto, volcar: () => { vaciarEds(); T.vaciar(); }, listo: () => listo, col: () => colAudio, relojes, guardarEd, fijar: k => fijarAncho(k) });
+S = Sigue({ $, $$, L, T, O, store, guardar, abiertas, lectDe: () => lectDe, listo: () => listo, pintarCentro });
 const abrirBio = () => { if (L.bio && ['texto', 'leer'].includes(T.herr())) G.notita($('#bio'), L.bio.titulo, ...L.bio.d.map(t => el('p', { className: 'bio', textContent: t })), el('small', {}, 'Resumen hecho por Claude a partir de la Escritura y de: ', el('a', { href: L.bio.fuente[1], target: '_blank', rel: 'noopener', textContent: L.bio.fuente[0] }))); };
 $('#bio').onclick = $('#tit').onclick = abrirBio;
 $('#icono').onclick = () => { const [f, t, d, u] = L.icono; G.notita($('#icono'), t, el('img', { src: f, alt: t }), el('small', {}, d + ' ', el('a', { href: u, target: '_blank', rel: 'noopener', textContent: 'Wikimedia Commons' }))); };
 P.iniciar({ avisar, recordar, listo: () => listo }, O);
-T.iniciar({ alPintar: (k, b) => { O.pintar(k, b); P.alPintar(k); }, fondo: O.fondo, texto: anchoTexto, fijar: fijarAncho, ancho: k => Math.max(0, ...O.de(k).map(d => d.x + d.w)), ultimo: O.ultimo, aTexto: O.aTexto, espacio, editables, contexto: mostrarQue, $, $$, store, guardar, local, recordar, avisar, soltar, listo: () => listo, lectio: L.id });
+T.iniciar({ oculto: k => !!S?.oculto(k), alPintar: (k, b) => { O.pintar(k, b); P.alPintar(k); if (/_pi$/.test(k)) S?.pedir(); }, fondo: O.fondo, texto: anchoTexto, fijar: fijarAncho, ancho: k => Math.max(0, ...O.de(k).map(d => d.x + d.w)), ultimo: O.ultimo, aTexto: O.aTexto, espacio, editables, contexto: mostrarQue, $, $$, store, guardar, local, recordar, avisar, soltar, listo: () => listo, lectio: L.id });
 C = Columnas({ $, T });
 pintar(); pintarUni(); cargar();
 }

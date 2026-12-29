@@ -7,6 +7,7 @@ Lectio divina de los domingos, en tres columnas, como una página glosada mediev
 - **Instalarla en Android:** abrí el enlace en Chrome y tocá «Instalar». También está en los tres puntitos de la app.
 - **Instalarla en iPhone o iPad:** abrí el enlace en Safari, tocá Compartir y después «Agregar a inicio».
 - **Sin conexión:** la primera vez se descarga entera. Después anda sin internet.
+- **Notas al margen:** lo que escribís en la hoja de la izquierda acompaña a su lectura: si abrís u ocultás otra lectura, se corre con su texto, y se oculta cuando su lectura está oculta.
 - **Tus notas:** quedan solo en tu aparato. En los tres puntitos podés guardar una copia y traerla en otro aparato.
 - **Domingos nuevos:** llegan solos cuando abrís la app con internet.
 

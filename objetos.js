@@ -45,7 +45,7 @@ const Objetos = c => {
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.obj,.ui')) marcar(null); });
   function otra(id) { const n = nodos.get(id), b = n?.closest('[data-ink]'); nodos.delete(id); n?.remove(); const d = store.get(id); if (d) { pintar(d.b); marcar(nodos.get(id)); } else if (b) pintar(clave(b), b); }
   function pintar(k, b = document.querySelector(`[data-ink="${CSS.escape(k)}"]`)) {
-    icono(); if (!b || b.classList.contains('mano')) return; const ds = de(k); let caja = b.querySelector(':scope>.objs'); if (!ds.length) { caja?.remove(); return; }
+    icono(); if (/_pi$/.test(k)) c.cambio?.(); if (!b || b.classList.contains('mano')) return; const ds = de(k).filter(d => !d.sg || !c.oculto?.(d.sg)); let caja = b.querySelector(':scope>.objs'); if (!ds.length) { caja?.remove(); return; }
     if (!caja) { caja = el('div', { className: 'objs' }); b.append(caja); }
     const quedan = ds.map(d => { const n = nodo(d); n.style.cssText = `left:${+d.x}px;top:${+d.y}px;${d.l === 1 ? `width:max-content;max-width:${+d.m}px` : `width:${+d.w}px`}`; n.classList.toggle('bajo', d.y < 40); return n; });
     [...caja.children].forEach(n => { if (!quedan.includes(n)) n.remove(); }); quedan.forEach(n => { if (n.parentNode !== caja) caja.append(n); });
@@ -60,7 +60,7 @@ const Objetos = c => {
       recordar([['doc:' + n.dataset.id, store.get(n.dataset.id)]]); const r = n.getBoundingClientRect(); let b = q.b;
       if (!tam) { n.style.visibility = 'hidden'; const o = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-ink]:not(.mano)'); n.style.visibility = ''; if (o) b = o; }
       const br = b.getBoundingClientRect(), z = T.escala(b), y = Math.max(0, (r.top - br.top) / z), w = r.width / z;
-      poner(n.dataset.id, { b: clave(b), x: Math.max(0, Math.min((r.left - br.left) / z, br.width / z - 40)), y, w: Math.min(w, br.width / z), ...(q.d.l ? tam ? { l: 2 } : { m: Math.max(40, Math.min(q.d.m || w, br.width / z - Math.max(0, (r.left - br.left) / z))) } : {}) }); pintar(clave(b), b); if (b !== q.b) pintar(clave(q.b), q.b);
+      poner(n.dataset.id, { b: clave(b), sg: '', x: Math.max(0, Math.min((r.left - br.left) / z, br.width / z - 40)), y, w: Math.min(w, br.width / z), ...(q.d.l ? tam ? { l: 2 } : { m: Math.max(40, Math.min(q.d.m || w, br.width / z - Math.max(0, (r.left - br.left) / z))) } : {}) }); pintar(clave(b), b); if (b !== q.b) pintar(clave(q.b), q.b);
     };
     asa.addEventListener('pointerup', fin); asa.addEventListener('pointercancel', fin);
   }
