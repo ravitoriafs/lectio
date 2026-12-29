@@ -190,7 +190,7 @@ span[data-h=verde]{background:light-dark(#cdf0d3,#1f5a2e)}span[data-h=celeste]{b
 @media(min-width:700px){.sin-centro #centro,.sin-der #der{display:none}:is(.sin-izq .tira[data-col=izq],.sin-centro .tira[data-col=centro],.sin-der .tira[data-col=der]){display:flex;align-items:flex-start}
 main:has(#der .vers:not(:empty):not(.sola)) .tira[data-col=der]::after{content:"";position:absolute;top:2px;left:50%;width:7px;height:7px;margin-left:-4px;border-radius:50%;background:var(--btn)}
 .sin-izq.sin-der #hablan{width:calc(420px*var(--z,1));max-width:100%;margin-inline:auto}body.solo #flota{margin-top:48px}}
-@media(max-width:699px){#cols{display:none}}
+@media(max-width:699px){#cols{display:none}body.ampliada main>section,body.ampliada .panel{overflow-x:auto}}@media(min-width:700px){body.ampliada:not(.fija) main{overflow-x:auto}#cols{overflow:hidden}}
 /* Los pasajes y los Padres flotan sobre la hoja: al aparecer o irse, lo escrito queda quieto. */
 main>section{isolation:isolate;overflow-anchor:none}
 .panel{position:sticky;top:0;z-index:6;margin:0 -16px;padding:0 16px;background:var(--bg);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;max-height:calc(var(--alto,600px)*var(--parte,.72))}

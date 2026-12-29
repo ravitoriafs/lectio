@@ -34,18 +34,19 @@ function Sigue(c) {
     if (midiendo || !puede()) return;
     if (!store.has('sigue-' + L.id)) return migrar();
     const k = hoja(), bs = bloques(), por = new Map(bs.map(b => [b.k, b])); if (!bs.length) return;
+    const min = Math.max(.5, .5 / T.escala(pag()));             // muy achicada, menos de medio punto de la pantalla es redondeo
     let cambio = false;
     const ss = T.de(k).map(s => {
       if (!s.sg) { const x = pegar(s, bs); if (x !== s) cambio = true; return x; }
       const b = por.get(s.sg); if (!b) return s;               // su lectura está oculta: queda donde estaba, sin verse
-      const d = b.y - s.sy; if (Math.abs(d) < .5) return s; cambio = true; return { ...correrTrazo(s, d), sy: r1(b.y) };
+      const d = b.y - s.sy; if (Math.abs(d) < min) return s; cambio = true; return { ...correrTrazo(s, d), sy: r1(b.y) };
     });
     if (cambio) T.poner(k, ss);
     let mueve = false;
     O.de(k).forEach(d => {
       const { id, ...x } = d;
       if (!d.sg) { const b = elegir(bs, (d.y + O.pie(d)) / 2); if (b) guardar(id, { ...x, sg: b.k, sy: r1(b.y) }); return; }
-      const b = por.get(d.sg); if (!b) return; const dy = b.y - d.sy; if (Math.abs(dy) < .5) return;
+      const b = por.get(d.sg); if (!b) return; const dy = b.y - d.sy; if (Math.abs(dy) < min) return;
       guardar(id, { ...x, y: Math.max(0, Math.round(d.y + dy)), sy: r1(b.y) }); mueve = true;
     });
     if (mueve) O.pintar(k);

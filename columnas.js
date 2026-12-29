@@ -8,6 +8,7 @@ function Columnas({ $, T }) {
   IDS.forEach(c => { const b = boton('abre', c, `<span>${NOM[c]}</span>`, 'Abrir ' + NOM[c]); b.className = 'tira'; $('#' + c).before(b); });
   // Qué punto de la hoja está arriba de todo, en medidas de la hoja: así se vuelve al mismo lugar aunque cambie el tamaño.
   const m = $('main'), der = $('#der'), ancha = () => m.clientWidth >= 700, guia = () => abiertas().find(c => c === 'centro') || abiertas().find(c => c === 'izq');   // izquierda y centro se desplazan juntas
+  m.addEventListener('scroll', () => { fila.scrollLeft = m.scrollLeft; }, { passive: true });   // agrandada, los botones de cada columna la acompañan hacia los costados
   const pagD = () => { const h = hojaDe(der); return [h, h.getBoundingClientRect().top - der.getBoundingClientRect().top, T.escala(h)]; };
   const puesto = {};                     // si ella no desplazó nada desde el último cambio, vale el lugar que ya se sabía
   const ver = () => {
@@ -42,7 +43,7 @@ function Columnas({ $, T }) {
   // ----- la ventana de las referencias -----
   const w = $('#ventana'), asa = w.querySelector('.vcab'); let tira = null;
   function colocar() {
-    if (!ancha()) return w.removeAttribute('style'); const r = m.getBoundingClientRect(), a = Math.min(r.width - 16, Math.max(300, r.width / 3.8 + 2)), v = T.pref().vent || { x: 0, y: 0 };
+    if (!ancha()) return w.removeAttribute('style'); const r = m.getBoundingClientRect(), a = Math.min(r.width - 16, (Math.max(300, r.width / 3.8 + 2) - 32) * T.zVentana() + 32), v = T.pref().vent || { x: 0, y: 0 };
     w.style.setProperty('--vancho', a + 'px'); const y = r.top + 8 + Math.min(v.y, Math.max(0, r.height - 200)); w.style.left = r.left + 8 + Math.min(v.x, r.width - a - 16) + 'px'; w.style.top = y + 'px'; w.style.maxHeight = Math.max(180, Math.min(r.height * .72, r.bottom - y - 8)) + 'px';
   }
   const tope = (x, t) => Math.round(Math.max(0, Math.min(x, t)));
@@ -51,7 +52,7 @@ function Columnas({ $, T }) {
   ['pointerup', 'pointercancel'].forEach(t => asa.addEventListener(t, e => { if (!tira) return; e.stopPropagation(); tira = null; T.cambiar({}); }));
   asa.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
   $('#vcierra').addEventListener('click', e => { e.stopPropagation(); w.classList.add('cerrada'); });
-  new ResizeObserver(colocar).observe(m); addEventListener('resize', colocar); colocar();
+  new ResizeObserver(colocar).observe(m); addEventListener('resize', colocar); addEventListener('lectio:tam', colocar); colocar();
   pintar();
   return { abrir: c => hacer('abre', c), olvidar: () => lugar.clear() };
 }

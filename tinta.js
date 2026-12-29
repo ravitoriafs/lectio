@@ -109,7 +109,7 @@ const T = (() => {
     marco();
   }
   const tope = f => Math.min(6, Math.max(.15, f));
-  const escala = b => b.classList.contains('mano') ? b.getBoundingClientRect().width / ANCHO_NOTA : b.classList.contains('glosa') ? baseGlosa(b) * (varias() && b.closest('#izq') ? 1 : veces(b.closest('section'))) : b.classList.contains('pag') ? b.getBoundingClientRect().width / anchoDe(b) : zoom;
+  const escala = b => b.classList.contains('mano') ? b.getBoundingClientRect().width / ANCHO_NOTA : b.classList.contains('glosa') ? baseGlosa(b) * zVers(b.closest('section')) : b.classList.contains('pag') ? b.getBoundingClientRect().width / anchoDe(b) : zoom;
   function medir() {                       // las notas a mano se agrandan o achican enteras con la columna
     document.querySelectorAll('.glosa').forEach(b => b.querySelector(':scope>.ink>g')?.setAttribute('transform', `scale(${baseGlosa(b)})`));
     document.querySelectorAll('.mano').forEach(b => { const s = b.offsetWidth / ANCHO_NOTA; if (!s) return; b.style.height = b.dataset.alto * s + 'px'; b.style.backgroundSize = `100% ${34 * s}px`; b.style.backgroundPosition = `0 ${33 * s}px`; b.querySelector('.ink>g').setAttribute('transform', `scale(${s})`); });
@@ -117,30 +117,38 @@ const T = (() => {
   const util = c => { const e = getComputedStyle(c); return c.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight); };
   const varias = () => A && A.$('main').clientWidth >= 700, PARTES = { izq: 1, centro: 1.7, der: 1.1 };
   // Cuánto se agranda una hoja de los costados con las letras al 100 %. Si la columna del medio se angosta, la hoja gana lugar en vez de agrandarse.
-  function base(c) { const e = getComputedStyle(c), w = varias() ? A.$('main').clientWidth * PARTES[c.id] / 3.8 - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight) : util(c); return Math.min(w, util(c) || w) / ANCHO_PAG; }
+  function base(c) { return varias() ? Math.min(A.$('main').clientWidth * PARTES[c.id] / 3.8 - relleno(c), normal(c)) / ANCHO_PAG : util(c) / ANCHO_PAG; }
   // Columnas minimizadas: las que quedan se agrandan hasta una vez y media, y si sobra lugar la hoja gana papel a la derecha.
   let altoC = 0; const TIRA = 44, MAXIMO = 1.5, cerradas = () => varias() ? pref.cols || [] : [];
   const relleno = c => { const e = getComputedStyle(c); return parseFloat(e.paddingLeft) + parseFloat(e.paddingRight); };
   const pideDe = b => { const k = b.dataset.ink; return Math.max(ANCHO_PAG, A.texto(b) || 0, ...de(k).filter(s => !s.u).flatMap(s => puntos(s).map(p => Math.min(p[0] - 20, 700))), A.ancho(k)); };
   // La izquierda y las lecturas son una sola cosa: el mismo aumento y el mismo desplazamiento. Lo que ganan o pierden las dos se lo pasan a la derecha.
-  function par(cs) {
-    const m = A.$('main').clientWidth, M = m - TIRA * cs.length, pc = relleno(A.$('#centro')), pi = relleno(A.$('#der')), t = pref.tam, d = cs.includes('der') ? 0 : PARTES.der;
+  // Más allá del 100 % crecen de verdad: si no entran, la página se desplaza también hacia los costados, y las tres columnas crecen parejas.
+  const CHICO = .2, GRANDE = 4, entre = t => Math.min(GRANDE, Math.max(CHICO, t));
+  function par(cs, t = pref.tam) {
+    const m = A.$('main').clientWidth, M = m - TIRA * cs.length, pc = relleno(A.$('#centro')), pi = relleno(A.$('#der')), d = cs.includes('der') ? 0 : PARTES.der;
     const n = Math.max(Math.floor((m / 3.8 - pi) / Math.min(1.5, (m * 1.7 / 3.8 - pc) / ANCHO)), Math.min(ANCHO, pideDe(A.$('#izq .pag'))));
-    const P = t < 1 ? pc + pi + t * (M * 2.7 / (2.7 + d) - pc - pi) : M * 2.7 * t / (2.7 * t + d), z = Math.min(2, (P - pc - pi) / (ANCHO + n)), centro = Math.round(ANCHO * z + pc);
-    return { n, z, centro, izq: Math.round(P) - centro, der: M - Math.round(P), pi };
+    const P1 = pc + pi + Math.min(1, t) * (M * 2.7 / (2.7 + d) - pc - pi), z = Math.min(2, (P1 - pc - pi) / (ANCHO + n)) * Math.max(1, t), P = Math.round(Math.max(P1, z * (ANCHO + n) + pc + pi)), centro = Math.round(ANCHO * z + pc);
+    return { n, z, centro, izq: P - centro, der: d ? Math.max(M - P, Math.round((M - P1) * Math.max(1, t))) : 0, pi };
   }
-  function normal(c) { const q = par([]); return q[c.id] - q.pi; }        // el ancho útil que tendría con las tres columnas abiertas
+  function normal(c) { const q = par([], 1); return q[c.id] - q.pi; }        // el ancho útil que tendría con las tres columnas abiertas y las letras al 100 %
+  function util1(c) {                      // el que tiene con las columnas que hay abiertas y las letras al 100 %
+    const cs = cerradas(), m = A.$('main').clientWidth, ab = Object.keys(PARTES).filter(x => !cs.includes(x));
+    return (ab.includes('izq') && ab.includes('centro') ? par(cs, 1)[c.id] : (m - TIRA * cs.length) * PARTES[c.id] / ab.reduce((n, x) => n + PARTES[x], 0)) - relleno(c);
+  }
   const aumento = () => par([]).z;
-  const veces = c => cerradas().length && c.id === 'der' && util(c) > 0 || cerradas().includes('centro') && util(c) > 0 ? Math.min(MAXIMO, Math.max(1, util(c) / normal(c))) : 1;
+  const veces = c => cerradas().length && c.id === 'der' && util(c) > 0 || cerradas().includes('centro') && util(c) > 0 ? Math.min(MAXIMO, Math.max(1, util1(c) / normal(c))) : 1;
   const baseGlosa = b => { const s = b.closest('section'); return s.id === 'izq' && varias() ? (A.$('main').clientWidth / 3.8 - relleno(A.$('#der'))) / ANCHO_PAG : base(s); };   // la ventana de referencias no cambia de tamaño con las columnas
+  // El aumento de las tarjetas de los costados y de la ventana de referencias: la ventana crece hasta donde entra en la pantalla.
+  const zVers = s => { if (!varias() || s.id !== 'izq') return pref.tam * veces(s); const m = A.$('main').clientWidth, a = Math.max(300, m / 3.8 + 2) - 32; return Math.max(.5, Math.min(1.5, (m - 48) / a, pref.tam)); };
   const renglon = b => +b.dataset.re || anchoDe(b);   // hasta dónde llega el renglón: no cambia al maximizar
   function columnas(cs) { pref.cols = cs; guardarPref(); ajustar(); }
   function hoja(b) {
     const c = b.parentNode, w = util(c), ancha = b.classList.contains('ancha'); if (w <= 0) return;
-    if (ancha) { b.style.zoom = varias() ? zoom : Math.min(1.5, w / ANCHO) * Math.min(1, pref.tam); return; }
-    const t = A.texto(b), v = veces(c), wN = cerradas().length ? normal(c) : w, uno = pideDe(b), re = junto(b) ? Math.max(uno, par([]).n) : Math.round(Math.max(uno, wN / base(c))),   // el renglón de siempre, con las tres columnas abiertas
-      une = junto(b) && !cerradas().includes('centro') && re * zoom <= w + 8, an = une ? Math.max(re, Math.floor(w / zoom)) : Math.max(re, Math.round(w * re / wN / v));
-    b.dataset.an = an; b.dataset.re = re; b.style.width = an + 'px'; b.style.zoom = une ? zoom : w / an;   // unida: el mismo aumento que las lecturas, así cada nota sigue a la altura de su texto
+    if (ancha) { b.style.zoom = varias() ? zoom : Math.min(1.5, w / ANCHO) * pref.tam; return; }
+    const t = A.texto(b), v = varias(), uno = pideDe(b), re = v && junto(b) ? Math.max(uno, par([]).n) : Math.round(Math.max(uno, v ? normal(c) / base(c) : ANCHO_PAG)),   // el renglón de siempre, con las tres columnas abiertas
+      une = v && junto(b) && !cerradas().includes('centro') && re * zoom <= w + 8, z = une ? zoom : v ? normal(c) / re * veces(c) * pref.tam : w / re * pref.tam, an = Math.max(re, une ? Math.floor(w / zoom) : Math.round(w / z));
+    b.dataset.an = an; b.dataset.re = re; b.style.width = an + 'px'; b.style.zoom = une || !v ? z : w / an;   // unida: el mismo aumento que las lecturas, así cada nota sigue a la altura de su texto
     b.querySelector('.ed').style.width = t ? t + 'px' : an > re ? re + 'px' : '';   // con algo dibujado, los renglones no se mueven
   }
   function ajustar() {                     // la hoja siempre mide 420: así los renglones no cambian al girar la tablet
@@ -148,14 +156,21 @@ const T = (() => {
     const M = m.clientWidth - TIRA * cs.length, suma = ab.reduce((n, x) => n + PARTES[x], 0); ['izq', 'centro', 'der'].forEach(x => document.body.classList.toggle('sin-' + x, cs.includes(x)));
     m.style.setProperty('--c', v && tam < 1 ? Math.round((M * 1.7 / suma - pad) * tam + pad) + 'px' : (1.7 * Math.max(1, pref.tam)).toFixed(2) + 'fr'); m.style.setProperty('--tam', tam);
     const dos = v && ab.includes('izq') && ab.includes('centro') ? par(cs) : null;
-    const an = dos ? { izq: ab.includes('der') ? dos.izq + 'px' : 'minmax(0,1fr)', centro: dos.centro + 'px', der: 'minmax(0,1fr)' } : { izq: 'minmax(0,1fr)', centro: sola ? 'minmax(0,1fr)' : `minmax(0,${m.style.getPropertyValue('--c')})`, der: 'minmax(0,1.1fr)' }; document.body.style.setProperty('--cols', Object.keys(an).map(x => cs.includes(x) ? TIRA + 'px' : an[x]).join(' '));
+    const an = dos ? { izq: ab.includes('der') ? dos.izq + 'px' : 'minmax(0,1fr)', centro: dos.centro + 'px', der: 'minmax(0,1fr)' } : { izq: 'minmax(0,1fr)', centro: sola ? 'minmax(0,1fr)' : `minmax(0,${m.style.getPropertyValue('--c')})`, der: 'minmax(0,1.1fr)' };
+    if (dos && pref.tam > 1) Object.assign(an, { izq: Math.max(dos.izq, M - dos.centro - dos.der) + 'px', der: dos.der + 'px' });
+    const zs = v && !dos && pref.tam > 1 ? Math.min(1.5, ((ab.includes('centro') ? M * PARTES.centro / suma : M) - pad) / ANCHO) * pref.tam : 0;   // agrandada, con alguna columna minimizada
+    if (zs && ab.includes('centro')) { const wc = Math.round(Math.max(ANCHO * zs + pad, M * PARTES.centro / suma)); an.centro = wc + 'px'; an.der = Math.max(M - wc, Math.round(M * PARTES.der / suma * pref.tam)) + 'px'; }
+    else if (zs) ab.forEach(x => { an[x] = Math.round(M * pref.tam * PARTES[x] / suma) + 'px'; });
+    document.body.classList.toggle('ampliada', pref.tam > 1);
+    document.body.style.setProperty('--cols', Object.keys(an).map(x => cs.includes(x) ? TIRA + 'px' : an[x]).join(' '));
     const c = document.querySelector('#centro'), e = getComputedStyle(c), w = c.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight);
-    if (w > 0) { zoom = dos ? dos.z : sola ? Math.min(w / ANCHO, 1.5 * pref.tam) : Math.min(1.5, w / ANCHO) * (v ? 1 : tam); document.querySelector('#hoja').style.zoom = zoom; m.style.setProperty('--z', zoom); }
+    if (w > 0) { zoom = dos ? dos.z : zs ? zs : sola ? Math.min(w / ANCHO, 1.5 * pref.tam) : Math.min(1.5, w / ANCHO) * (v ? 1 : pref.tam); document.querySelector('#hoja').style.zoom = zoom; m.style.setProperty('--z', zoom); }
     else if (v) zoom = aumento();
     document.querySelectorAll('.pag').forEach(hoja); const pi = document.querySelector('#izq .pag'), si = pi.parentNode, solaI = v && w <= 0 && pi.offsetWidth;
     if (w > 0) altoC = c.offsetHeight / zoom; if (solaI) m.style.setProperty('--z', pi.style.zoom); si.style.minHeight = solaI ? Math.max(3 * m.clientHeight, altoC * pi.style.zoom) + 'px' : '';   // sin las lecturas, la izquierda sigue igual de larga
     document.querySelector('#cols').style.paddingRight = m.offsetWidth - m.clientWidth + 'px';
-    document.querySelectorAll('.vers').forEach(x => { const s = x.closest('section'), suelta = v && s.id === 'izq', k = suelta ? 1 : veces(s), z = suelta ? 1 : Math.min(1, Math.max(.7, pref.tam)); x.style.zoom = z * k; x.style.width = k > 1 ? normal(s) / z + 'px' : ''; }); medir();
+    dispatchEvent(new Event('lectio:tam'));
+    document.querySelectorAll('.vers').forEach(x => { const s = x.closest('section'), z = zVers(s); x.style.zoom = z; x.style.width = z !== 1 && !(v && s.id === 'izq') ? (v ? normal(s) : util(s)) + 'px' : ''; }); medir();
   }
 
   // ----- guardado: hasta 60 KB por documento -----
@@ -437,12 +452,18 @@ const T = (() => {
     a.$$('[data-bloque]').forEach(b => bloque(b, a.lectio + '_' + b.dataset.bloque));
     a.$('#puntos').onclick = () => abrir(a.$('#panel').hidden); a.$('#cerrar').onclick = () => abrir(false); 
     addEventListener('keydown', e => { if (e.key === 'Escape') abrir(false); });
-    const tam = d => { pref.tam = Math.min(1.6, Math.max(.4, Math.round((pref.tam + d) * 10) / 10)); guardarPref(); aspecto(); }; a.$('#menos').onclick = () => tam(-.1); a.$('#mas').onclick = () => tam(.1);
+    const paso = d => { const t = pref.tam + d * .01, p = t < 1 ? .1 : t < 2 ? .2 : .5, r = m.getBoundingClientRect(); poneTam((d > 0 ? Math.floor(pref.tam / p + 1.001) : Math.ceil(pref.tam / p - 1.001)) * p, r.top + r.height / 2, r.left + r.width / 2); guardarPref(); }; a.$('#menos').onclick = () => paso(-1); a.$('#mas').onclick = () => paso(1);
     a.$('#tema').onclick = e => { const b = e.target.closest('button'); if (b) { pref.tema = b.dataset.tema; guardarPref(); aspecto(); } }; aspecto();
     // Con dos dedos cambia el tamaño de las lecturas, con un cartelito del porcentaje.
     const m = a.$('main'), op = { passive: false }, z = a.$('#zoom'); let pz = null, rz = 0, reloj = 0;
     const cuanto = () => { z.hidden = false; z.firstChild.textContent = Math.round(pref.tam * 100) + ' %'; clearTimeout(reloj); reloj = setTimeout(() => { z.hidden = true; }, 2200); };
-    const poneTam = (v, y) => { v = Math.min(1.6, Math.max(.4, Math.round(v * 50) / 50)); if (v === pref.tam) return cuanto(); const c = varias() ? m : a.$('#centro'), r = c.getBoundingClientRect(), q = (c.scrollTop + y - r.top) / c.scrollHeight; pref.tam = v; aspecto(); c.scrollTop = q * c.scrollHeight - y + r.top; cuanto(); };
+    // Lo que está bajo los dedos queda bajo los dedos, también hacia los costados.
+    const poneTam = (v, y, x) => {
+      v = entre(Math.round(v * 50) / 50); if (v === pref.tam) return cuanto();
+      const vis = [...document.querySelectorAll('#hoja,.pag:not(.ancha)')].filter(n => n.getBoundingClientRect().width), h = vis.find(n => n.id === 'hoja') || vis[0]; if (!h) { pref.tam = v; aspecto(); return cuanto(); }
+      const c = varias() ? m : h.closest('section'), n = vis.find(q => { const r = q.closest('section').getBoundingClientRect(); return x >= r.left && x <= r.right; }) || h, u = h.getBoundingClientRect(), q = n.getBoundingClientRect(), z = escala(h.id === 'hoja' ? h.querySelector('[data-ink]') : h), fy = (y - u.top) / z, fx = (x - q.left) / q.width;
+      pref.tam = v; aspecto();
+      const z2 = escala(h.id === 'hoja' ? h.querySelector('[data-ink]') : h), q2 = n.getBoundingClientRect(); c.scrollTop += h.getBoundingClientRect().top + fy * z2 - y; c.scrollLeft += q2.left + fx * q2.width - x; cuanto(); };
     const sep = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     let pe = null;
     m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || herr !== 'lazo' || !elegidos.length) return;
@@ -451,9 +472,9 @@ const T = (() => {
     m.addEventListener('touchmove', e => { if (!pe || e.touches.length !== 2) return; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); pe.f = tope(sep(e.touches) / pe.d); verEscala(pe.ax, pe.ay, pe.f); }, op);
     ['touchend', 'touchcancel'].forEach(t => m.addEventListener(t, e => { if (!pe || e.touches.length >= 2) return; const x = pe; pe = null; escalar(x.ax, x.ay, x.f); setTimeout(() => { hizo = false; }, 300); }));
     m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || gesto || pe || document.body.classList.contains('fija')) return; pz = { d: sep(e.touches), t: pref.tam }; if (e.cancelable) e.preventDefault(); }, op);
-    m.addEventListener('touchmove', e => { if (!pz || e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); const k = sep(e.touches) / pz.d, y = (e.touches[0].clientY + e.touches[1].clientY) / 2; if (Math.abs(k - 1) < .04 && !pz.ya) return; pz.ya = true; cancelAnimationFrame(rz); rz = requestAnimationFrame(() => pz && poneTam(pz.t * k, y)); }, op);
+    m.addEventListener('touchmove', e => { if (!pz || e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); const k = sep(e.touches) / pz.d, y = (e.touches[0].clientY + e.touches[1].clientY) / 2, x = (e.touches[0].clientX + e.touches[1].clientX) / 2; if (Math.abs(k - 1) < .04 && !pz.ya) return; pz.ya = true; cancelAnimationFrame(rz); rz = requestAnimationFrame(() => pz && poneTam(pz.t * k, y, x)); }, op);
     ['touchend', 'touchcancel'].forEach(t => m.addEventListener(t, e => { if (pz && e.touches.length < 2) { pz = null; guardarPref(); } }));
-    z.lastChild.onclick = () => { const r = m.getBoundingClientRect(); poneTam(1, r.top + r.height / 2); guardarPref(); };
+    z.lastChild.onclick = () => { const r = m.getBoundingClientRect(); poneTam(1, r.top + r.height / 2, r.left + r.width / 2); guardarPref(); };
     m.addEventListener('pointerdown', e => { if (!gota) return; const f = gota; gota = null; e.stopPropagation(); e.preventDefault(); hizo = true; setTimeout(() => { hizo = false; }, 500); f(colorEn(e)); }, true);
     m.addEventListener('pointerdown', abajo); m.addEventListener('pointermove', mueve); m.addEventListener('pointerup', arriba); m.addEventListener('pointercancel', arriba);
     ['touchstart', 'touchmove'].forEach(t => m.addEventListener(t, e => { if (gesto && e.cancelable) e.preventDefault(); }, op));   // el lápiz escribe, el dedo desplaza
@@ -468,7 +489,7 @@ const T = (() => {
   // Lo que queda por debajo de una altura baja o sube junto.
   const correr = (k, y, dy) => poner(k, de(k).map(s => { const ps = puntos(s); return ve(s) && Math.min(...ps.map(p => p[1])) >= y - 3 ? { ...suelto(s), p: escribir(ps.map(p => [p[0], p[1] + dy, p[2]]), s.e) } : s; }));
   const quitar = (k, ss) => poner(k, de(k).filter(s => !ss.some(x => x.i === s.i)));
-  return { columnas, renglon, glosa, pulir, pref: () => pref, cambiar: x => { Object.assign(pref, x); guardarPref(); mostrar(); }, herr: () => herr, lapiz, paleta, elegidos: () => elegidos, escala, anchoDe, caja, foto, quitar, correr, vaciar, crecer, nuevoId,
+  return { columnas, zVentana: () => zVers(A.$('#izq')), renglon, glosa, pulir, pref: () => pref, cambiar: x => { Object.assign(pref, x); guardarPref(); mostrar(); }, herr: () => herr, lapiz, paleta, elegidos: () => elegidos, escala, anchoDe, caja, foto, quitar, correr, vaciar, crecer, nuevoId,
     grupoDe, enGrupo: () => elegidosDe().some(s => s.gr),
     lectio: id => { A.lectio = id; A.$$('[data-bloque]').forEach(b => bloque(b, id + '_' + b.dataset.bloque)); P.vaciar(); }, nuevoTrazo, trazar, escribir, gotero, elegidosDe, estilar, iniciar, bloque, pintarTodo, medir, cargar, de, poner, soltar, accion, herramienta, puntos, ve, partes: u => hermanos([u]) };
 })();
