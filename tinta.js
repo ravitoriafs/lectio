@@ -87,7 +87,28 @@ const T = (() => {
   function crecer(b, k) { let y = 0; de(k).forEach(s => puntos(s).forEach(p => { if (p[1] > y) y = p[1]; })); y = Math.max(y, A?.fondo(k) || 0); const an = b.classList.contains('ancha') || junto(b); b.style.minHeight = Math.max(an ? 420 : Math.max(900, 2.5 * pantalla()), y + (an ? 260 : Math.max(500, 2 * pantalla()))) + 'px'; }   // siempre queda hoja libre abajo
   const glosa = (b, k) => { b.classList.toggle('glosa', !!k); if (k) { b.dataset.ink = k; pintar(k, b); medir(); } else b.removeAttribute('data-ink'); };   // lo dibujado sobre los pasajes y los Padres de un versículo
   const bloque = (b, k) => { b.dataset.ink = k; pintar(k, b); };
-  const pintarTodo = () => document.querySelectorAll('[data-ink]').forEach(b => pintar(b.dataset.ink, b));
+  const pintarTodo = () => { document.querySelectorAll('[data-ink]').forEach(b => pintar(b.dataset.ink, b)); marco(); };
+  // ----- lo elegido con el lazo: un marco con un asa en la esquina para agrandarlo o achicarlo; con dos dedos, lo mismo -----
+  const ASA = 26;
+  function marco(oculto) {
+    const sv = document.querySelector('#lazo'); if (!sv) return; let m = sv.querySelector('.marco'); const c = !oculto && elegidos.length && cajaElegidos();
+    if (!c) { m?.remove(); return; }
+    if (!m) { m = document.createElementNS(NS, 'g'); m.setAttribute('class', 'marco'); m.innerHTML = '<rect class="caja"/><circle class="asa" r="9"/>'; sv.append(m); }
+    const [r, a] = m.children; r.setAttribute('x', c.l); r.setAttribute('y', c.t); r.setAttribute('width', c.r - c.l); r.setAttribute('height', c.b - c.t); a.setAttribute('cx', c.r); a.setAttribute('cy', c.b);
+  }
+  const enAsa = e => { const c = elegidos.length && cajaElegidos(); return c && Math.hypot(e.clientX - c.r, e.clientY - c.b) < ASA ? c : null; };
+  function verEscala(ax, ay, f) {          // mientras se arrastra: solo se ve, todavía no se guarda
+    document.querySelectorAll('.ink .sl').forEach(p => { const b = p.closest('[data-ink]'), s = escala(b), q = b.getBoundingClientRect(), x = (ax - q.left) / s, y = (ay - q.top) / s;
+      p.setAttribute('transform', `translate(${x} ${y}) scale(${f}) translate(${-x} ${-y})`); });
+  }
+  function escalar(ax, ay, f) {
+    if (!f || Math.abs(f - 1) < .01) { document.querySelectorAll('.ink .sl').forEach(p => p.removeAttribute('transform')); return marco(); }
+    const ks = [...new Set(elegidos.map(e => e.k))]; A.recordar(ks.map(k => ['ink:' + k, de(k)]));
+    mover((s, b) => { const z = escala(b), q = b.getBoundingClientRect(), x = (ax - q.left) / z, y = (ay - q.top) / z;
+      return { ...suelto(s), w: s.w * f, p: escribir(puntos(s).map(p => [x + (p[0] - x) * f, y + (p[1] - y) * f, p[2]]), s.e) }; });
+    marco();
+  }
+  const tope = f => Math.min(6, Math.max(.15, f));
   const escala = b => b.classList.contains('mano') ? b.getBoundingClientRect().width / ANCHO_NOTA : b.classList.contains('glosa') ? baseGlosa(b) * (varias() && b.closest('#izq') ? 1 : veces(b.closest('section'))) : b.classList.contains('pag') ? b.getBoundingClientRect().width / anchoDe(b) : zoom;
   function medir() {                       // las notas a mano se agrandan o achican enteras con la columna
     document.querySelectorAll('.glosa').forEach(b => b.querySelector(':scope>.ink>g')?.setAttribute('transform', `scale(${baseGlosa(b)})`));
@@ -187,7 +208,7 @@ const T = (() => {
   }
   const hermanos = us => [...tinta].map(([k, ss]) => [k, ss.filter(s => s.u && us.includes(s.u))]).filter(x => x[1].length);   // las partes de un trazo que pasa de una columna a otra
   const cajaElegidos = () => { const rs = [...document.querySelectorAll('.ink .sl')].map(p => p.getBoundingClientRect()); return rs.length ? { l: Math.min(...rs.map(r => r.left)) - 14, t: Math.min(...rs.map(r => r.top)) - 14, r: Math.max(...rs.map(r => r.right)) + 14, b: Math.max(...rs.map(r => r.bottom)) + 14 } : null; };
-  const soltar = () => { if (elegidos.length) { elegidos = []; pintarTodo(); A.contexto(); } };
+  const soltar = () => { if (elegidos.length) { elegidos = []; pintarTodo(); A.contexto(); } marco(); };
   function mover(fn) {                     // cambia los trazos elegidos con el lazo
     const ks = [...new Set(elegidos.map(e => e.k))];
     ks.forEach(k => { const b = nodo(k); if (b) poner(k, de(k).map(s => elegidos.some(e => e.i === s.i) ? fn(s, b) : s).filter(Boolean)); });
@@ -205,7 +226,8 @@ const T = (() => {
     try { e.target.closest('main').setPointerCapture(e.pointerId); } catch {}
     if (h === 'borra') return borrar(e);
     if (h === 'lazo') {
-      const c = cajaElegidos();
+      const c = cajaElegidos(), asa = enAsa(e);
+      if (asa) { const ax = asa.l + 14, ay = asa.t + 14; Object.assign(gesto, { h: 'escala', ax, ay, d0: Math.hypot(e.clientX - ax, e.clientY - ay) || 1, f: 1 }); marco(true); return; }
       if (c && e.clientX > c.l && e.clientX < c.r && e.clientY > c.t && e.clientY < c.b) { gesto.h = 'mover'; gesto.x = e.clientX; gesto.y = e.clientY; elegidos.forEach(x => guardaAntes(x.k)); }
       else { soltar(); gesto.ps = [[e.clientX, e.clientY]]; }
       return;
@@ -281,7 +303,8 @@ const T = (() => {
     if (g.h === 'borra') return borrar(e);
     if (g.h === 'laser') { g.ps.push([e.clientX, e.clientY]); return g.el.setAttribute('d', linea(g.ps)); }
     if (g.h === 'espacio') { g.n = Math.round((e.clientY - g.y) / escala(g.b) / 26); return guia(e.clientY); }
-    if (g.h === 'mover') { const dx = e.clientX - g.x, dy = e.clientY - g.y; g.dx = dx; g.dy = dy; document.querySelectorAll('.ink .sl').forEach(p => { const s = escala(p.closest('[data-ink]')); p.setAttribute('transform', `translate(${dx / s} ${dy / s})`); }); return; }
+    if (g.h === 'escala') { g.f = tope(Math.hypot(e.clientX - g.ax, e.clientY - g.ay) / g.d0); return verEscala(g.ax, g.ay, g.f); }
+    if (g.h === 'mover') { marco(true); const dx = e.clientX - g.x, dy = e.clientY - g.y; g.dx = dx; g.dy = dy; document.querySelectorAll('.ink .sl').forEach(p => { const s = escala(p.closest('[data-ink]')); p.setAttribute('transform', `translate(${dx / s} ${dy / s})`); }); return; }
     const evs = e.getCoalescedEvents?.() || []; (evs.length ? evs : [e]).forEach(x => {
       const p = g.h === 'lazo' ? [x.clientX, x.clientY] : enBloque(g, x), z = g.ps.at(-1);
       if (Math.hypot(p[0] - z[0], p[1] - z[1]) > (g.h === 'lazo' ? .8 : .3)) g.ps.push(p);
@@ -302,7 +325,8 @@ const T = (() => {
       pintarTodo(); if (!elegidos.length) return A.avisar('No hay nada escrito a mano ahí adentro');
       A.contexto(); if (pendiente) { const f = pendiente; pendiente = null; f(); } return;
     }
-    if (g.h === 'mover') { if (!g.dx && !g.dy) return; mover((s, b) => { const z = escala(b); return { ...suelto(s), p: escribir(puntos(s).map(p => [p[0] + g.dx / z, p[1] + g.dy / z, p[2]]), s.e) }; }); }
+    if (g.h === 'escala') return escalar(g.ax, g.ay, g.f);
+    if (g.h === 'mover') { if (!g.dx && !g.dy) return marco(); mover((s, b) => { const z = escala(b); return { ...suelto(s), p: escribir(puntos(s).map(p => [p[0] + g.dx / z, p[1] + g.dy / z, p[2]]), s.e) }; }); marco(); }
     else if (g.s) {
       const largo = Math.hypot(g.ps[0][0] - g.ps.at(-1)[0], g.ps[0][1] - g.ps.at(-1)[1]);
       if (g.s.t === 't') {
@@ -404,7 +428,13 @@ const T = (() => {
     const cuanto = () => { z.hidden = false; z.firstChild.textContent = Math.round(pref.tam * 100) + ' %'; clearTimeout(reloj); reloj = setTimeout(() => { z.hidden = true; }, 2200); };
     const poneTam = (v, y) => { v = Math.min(1.6, Math.max(.4, Math.round(v * 50) / 50)); if (v === pref.tam) return cuanto(); const c = varias() ? m : a.$('#centro'), r = c.getBoundingClientRect(), q = (c.scrollTop + y - r.top) / c.scrollHeight; pref.tam = v; aspecto(); c.scrollTop = q * c.scrollHeight - y + r.top; cuanto(); };
     const sep = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-    m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || gesto || document.body.classList.contains('fija')) return; pz = { d: sep(e.touches), t: pref.tam }; if (e.cancelable) e.preventDefault(); }, op);
+    let pe = null;
+    m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || herr !== 'lazo' || !elegidos.length) return;
+      if (gesto) { document.querySelectorAll('.ink .sl').forEach(p => p.removeAttribute('transform')); gesto = null; }   // el primer dedo había empezado a mover
+      const c = cajaElegidos(); pe = { d: sep(e.touches), ax: (c.l + c.r) / 2, ay: (c.t + c.b) / 2, f: 1 }; marco(true); hizo = true; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, op);
+    m.addEventListener('touchmove', e => { if (!pe || e.touches.length !== 2) return; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); pe.f = tope(sep(e.touches) / pe.d); verEscala(pe.ax, pe.ay, pe.f); }, op);
+    ['touchend', 'touchcancel'].forEach(t => m.addEventListener(t, e => { if (!pe || e.touches.length >= 2) return; const x = pe; pe = null; escalar(x.ax, x.ay, x.f); setTimeout(() => { hizo = false; }, 300); }));
+    m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || gesto || pe || document.body.classList.contains('fija')) return; pz = { d: sep(e.touches), t: pref.tam }; if (e.cancelable) e.preventDefault(); }, op);
     m.addEventListener('touchmove', e => { if (!pz || e.touches.length !== 2) return; if (e.cancelable) e.preventDefault(); const k = sep(e.touches) / pz.d, y = (e.touches[0].clientY + e.touches[1].clientY) / 2; if (Math.abs(k - 1) < .04 && !pz.ya) return; pz.ya = true; cancelAnimationFrame(rz); rz = requestAnimationFrame(() => pz && poneTam(pz.t * k, y)); }, op);
     ['touchend', 'touchcancel'].forEach(t => m.addEventListener(t, e => { if (pz && e.touches.length < 2) { pz = null; guardarPref(); } }));
     z.lastChild.onclick = () => { const r = m.getBoundingClientRect(); poneTam(1, r.top + r.height / 2); guardarPref(); };
@@ -416,6 +446,7 @@ const T = (() => {
     m.addEventListener('contextmenu', e => { if (herr !== 'texto' && herr !== 'leer') e.preventDefault(); });
     m.addEventListener('dragstart', e => { if (herr !== 'texto' && herr !== 'leer') e.preventDefault(); });
     addEventListener('pagehide', vaciar); document.addEventListener('visibilitychange', () => { if (document.hidden) vaciar(); });
+    ['#der', '#ventana'].forEach(s => a.$(s)?.addEventListener('scroll', () => elegidos.length && marco(), { passive: true })); m.addEventListener('scroll', () => elegidos.length && marco(), { passive: true }); addEventListener('resize', () => marco());
     const ro = new ResizeObserver(ajustar); ['#centro', '#izq', '#der'].forEach(i => ro.observe(a.$(i))); ajustar(); mostrar();
   }
   // Lo que queda por debajo de una altura baja o sube junto.
