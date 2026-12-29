@@ -197,21 +197,59 @@ function tramo(h, a, b) {
 function soltar() { rango = null; getSelection().removeAllRanges(); $('#cambio').hidden = true; mostrarQue(); }
 
 // ---------- pintar ----------
+// ----- varios versículos para copiar: con Ctrl (o Cmd) y un clic, o manteniendo apretado el número en la tablet -----
+const varios = new Set(); let largo = false;
+function elegirVarios(k) {
+  if (!varios.size && sel && sel !== k && lectDe[sel]) varios.add(sel);
+  varios.has(k) ? varios.delete(k) : varios.add(k);
+  $$('#lects .v').forEach(v => v.classList.toggle('varios', varios.has(v.dataset.k))); barraVarios();
+}
+function mantener(v, k) {
+  const i = v.firstChild; let r = 0, x0, y0; const corta = () => clearTimeout(r);
+  i.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; x0 = e.clientX; y0 = e.clientY; corta(); r = setTimeout(() => { largo = true; navigator.vibrate?.(15); elegirVarios(k); }, 450); });
+  i.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) corta(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => i.addEventListener(t, () => { corta(); if (largo) setTimeout(() => { largo = false; }, 400); }));
+  i.addEventListener('contextmenu', e => e.preventDefault());
+}
+const rangos = ns => { const r = []; ns.forEach(n => { const x = +n, u = r.at(-1); if (u && !isNaN(x) && x === u[1] + 1) u[1] = x; else r.push([x, x, n]); }); return r.map(([a, b, n]) => isNaN(a) ? n : a === b ? '' + a : a + '-' + b).join('. '); };
+function textoVarios() {   // en el orden de las lecturas, cada lectura con su cita y sus versículos numerados
+  return L.lecturas.filter(l => l.v && abiertas.has(l.id)).map(l => [l, l.v.filter(([k]) => varios.has(k))]).filter(x => x[1].length)
+    .map(([l, vs]) => l.abr + ', ' + rangos(vs.map(v => v[1])) + '\n' + vs.map(([k, n]) => n + ' ' + texto(runs(k)).replace(/\u200b/g, '').trim()).join('\n')).join('\n\n');
+}
+async function copiarVarios() {
+  const t = textoVarios(), n = varios.size; if (!t) return;
+  let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch {
+    const a = el('textarea', { value: t }); a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); try { ok = document.execCommand('copy'); } catch {} a.remove(); }
+  if (!ok) return avisar('No pude copiar. Probá de nuevo.');
+  dejarVarios(); avisar(n === 1 ? 'Copiado un versículo' : `Copiados ${n} versículos`);
+}
+function dejarVarios() { varios.clear(); $$('#lects .v.varios').forEach(v => v.classList.remove('varios')); barraVarios(); }
+function barraVarios() {
+  let b = $('#varios'); const n = [...varios].filter(k => lectDe[k] && abiertas.has(lectDe[k].id)).length;
+  if (!b) { b = el('div', { id: 'varios', hidden: true, role: 'status' }, el('span'), el('button', { className: 'pill', textContent: 'Copiar', onclick: copiarVarios }), el('button', { className: 'x', textContent: '×', onclick: dejarVarios })); b.lastChild.setAttribute('aria-label', 'Dejar de elegir'); document.body.append(b); }
+  b.hidden = !n; b.firstChild.textContent = n === 1 ? '1 versículo' : n + ' versículos';
+}
+addEventListener('keydown', e => {
+  if (!varios.size) return; if (e.key === 'Escape') return dejarVarios();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && getSelection().isCollapsed && !document.activeElement?.isContentEditable) { e.preventDefault(); copiarVarios(); }
+});
 function pintarCentro() {
   $('#lects').replaceChildren(...L.lecturas.map(l => {
     const caja = el('div', { className: 'lect' }); if (!l.nota) T.bloque(caja, L.id + '_' + l.id);
     if (l.nota) { caja.append(el('h2', { textContent: l.nombre }), el('p', { className: 'lead', textContent: l.nota })); return caja; }
     const ab = abiertas.has(l.id);
     const b = el('button', {}, el('h2', { textContent: l.nombre }), el('span', { textContent: ab ? 'Ocultar' : 'Ver el texto' }));
-    b.setAttribute('aria-expanded', ab); b.onclick = () => { ab ? abiertas.delete(l.id) : abiertas.add(l.id); if (ab && sel && lectDe[sel] === l) { sel = null; soltar(); } pintar(); };
+    b.setAttribute('aria-expanded', ab); b.onclick = () => { ab ? abiertas.delete(l.id) : abiertas.add(l.id); if (ab && sel && lectDe[sel] === l) { sel = null; soltar(); } if (ab) l.v.forEach(([x]) => varios.delete(x)); pintar(); barraVarios(); };
     caja.append(b, el('p', { className: 'cita', textContent: l.cita }));
     if (ab) {
       if (l.resp) caja.append(el('p', { className: 'resp', textContent: l.resp }));
       l.v.forEach(([k, n]) => {
         const t = el('span', { className: 't' }); verPar(t, k, runs(k));
-        const v = el('div', { className: 'v' + (k === sel ? ' on' : '') }, el('i', { textContent: n }), t); v.dataset.k = k;
-        v.tabIndex = 0; v.setAttribute('role', 'button');
-        v.onclick = e => { if (e.target.closest('.volver')) return; const sl = getSelection(); if (!sl.isCollapsed && t.contains(sl.anchorNode) && sl.toString() !== antesDeTocar) return;   // recién eligió arrastrando o manteniendo apretado
+        const v = el('div', { className: 'v' + (k === sel ? ' on' : '') + (varios.has(k) ? ' varios' : '') }, el('i', { textContent: n }), t); v.dataset.k = k;
+        v.tabIndex = 0; v.setAttribute('role', 'button'); mantener(v, k);
+        v.onclick = e => { if (e.target.closest('.volver')) return; if (largo) { largo = false; return; }
+          if (e.ctrlKey || e.metaKey || varios.size) { e.preventDefault(); getSelection().removeAllRanges(); return elegirVarios(k); }   // con Ctrl, o ya eligiendo varios: suma o saca este
+          const sl = getSelection(); if (!sl.isCollapsed && t.contains(sl.anchorNode) && sl.toString() !== antesDeTocar) return;   // recién eligió arrastrando o manteniendo apretado
           if (e.target.nodeName === 'I') { sel = sel === k ? null : k; soltar(); pintar(); subirPaneles(); }
           else if (sel === k) { if (!palabra(t, e.clientX, e.clientY)) { sel = null; soltar(); pintar(); } }
           else { sel = k; soltar(); pintar(); subirPaneles(); } };
@@ -282,10 +320,19 @@ function lado(cont, pre, datos, hacer, quien) {
   const de = mias.filter(d => d.lectio === L.id && d.v === sel); grupo(cont, '', de.filter(d => d.mano).map(ficha)); cont.append(...de.filter(d => !d.mano).map(mia));
   if (ocultos.length) cont.append(el('button', { className: 'link', textContent: 'Recuperar lo que borraste', onclick: () => { ocultos.forEach(([, id]) => guardar('hide-' + id, null)); pintarLados(); } }));
 }
+// En pantalla ancha los comentarios de los Padres van al pie de la ventana de las referencias: solo el título, y al tocarlo se abre ahí mismo.
+// Así la columna derecha queda para sus notas. En el teléfono siguen en la pestaña Notas.
+const ancha = matchMedia('(min-width:700px)'), comoPadre = (d, id) => ({ id, titulo: d[1], sub: d[2], ps: d[3], url: d[4] });
+function padres(cont) {
+  cont.replaceChildren(); if (!sel || !ancha.matches) return;
+  const todos = L.padres.map((d, i) => [d, 'p-' + L.id + '-' + i]).filter(([d]) => d[0] === sel), ocultos = todos.filter(([, id]) => store.has('hide-' + id)); if (!todos.length) return;
+  cont.append(el('h3', { textContent: 'Padres de la Iglesia' }), ...todos.filter(x => !ocultos.includes(x)).map(([d, id]) => tarjeta(comoPadre(d, id))));
+  if (ocultos.length) cont.append(el('button', { className: 'link', textContent: 'Recuperar lo que borraste', onclick: () => { ocultos.forEach(([, id]) => guardar('hide-' + id, null)); pintarLados(); } }));
+}
 function pintarLados() {
   if (G.k() && sel && G.k() !== sel) G.cerrar(); else G.cerrarNota();
   lado($('#refs'), 'r', L.refs, (d, id) => ({ id, titulo: d[1], ps: [d[2]], url: J + d[3] }), 'i');
-  lado($('#notas'), 'p', L.padres, (d, id) => ({ id, titulo: d[1], sub: d[2], ps: d[3], url: d[4] }), 'd');
+  lado($('#notas'), 'p', ancha.matches ? [] : L.padres, comoPadre, 'd'); padres($('#padres'));
   T.glosa($('#refs'), sel && `${L.id}_ri.${sel}`); T.glosa($('#notas'), sel && `${L.id}_rd.${sel}`);
   if (!G.k()) pintada();
   T.medir(); pintarMas(); [...vivos].forEach(([k, h]) => { if (k.startsWith('card-') && !h.isConnected && !relojes[k]) vivos.delete(k); });
@@ -500,7 +547,7 @@ function cargarLectio(l) {
   Object.assign(L, { bio: null, icono: null }, l); orig = {}; num = {}; lectDe = {};
   L.lecturas.forEach(x => (x.v || []).forEach(([k, n, t]) => { orig[k] = t; num[k] = n; lectDe[k] = x; }));
   abiertas.clear(); L.lecturas.forEach(x => x.abierta && abiertas.add(x.id)); desplegadas.clear();
-  EDS.pi = 'pag-' + L.id + '-i'; EDS.pd = 'pag-' + L.id + '-d'; EDS.pc = 'pag-' + L.id + '-c'; sel = rango = null; undo = []; redo = [];
+  EDS.pi = 'pag-' + L.id + '-i'; EDS.pd = 'pag-' + L.id + '-d'; EDS.pc = 'pag-' + L.id + '-c'; sel = rango = null; undo = []; redo = []; varios.clear(); if ($('#varios')) $('#varios').hidden = true;
   const [a, m, d] = L.cuando.split('-'); $('#titulo span').textContent = 'Lectio ' + L.titulo; $('#dia').textContent = L.dia; $('#tit').textContent = L.titulo; $('#sub').textContent = L.sub; $('#sub').hidden = !L.sub;
   $('#bio').hidden = !L.bio; $('#bio').textContent = (L.bio?.rotulo || 'Síntesis biográfica') + ' ›'; $('#tit').classList.toggle('bio', !!L.bio); const ic = $('#icono'); ic.hidden = !L.icono; if (L.icono) { const i = $('img', ic); i.src = L.icono[0]; i.alt = L.icono[1]; i.style.objectPosition = L.icono[4]; }
   $('#cuando').textContent = `${L.tiempo} · Domingo ${+d} de ${new Date(a, m - 1, d).toLocaleDateString('es', { month: 'long' })}`;
@@ -529,5 +576,6 @@ $('#icono').onclick = () => { const [f, t, d, u] = L.icono; G.notita($('#icono')
 P.iniciar({ avisar, recordar, listo: () => listo }, O);
 T.iniciar({ oculto: k => !!S?.oculto(k), alPintar: (k, b) => { O.pintar(k, b); P.alPintar(k); if (/_pi$/.test(k)) S?.pedir(); }, fondo: O.fondo, texto: anchoTexto, fijar: fijarAncho, ancho: k => Math.max(0, ...O.de(k).map(d => d.x + d.w)), ultimo: O.ultimo, aTexto: O.aTexto, espacio, editables, contexto: mostrarQue, $, $$, store, guardar, local, recordar, avisar, soltar, listo: () => listo, lectio: L.id });
 C = Columnas({ $, T });
+ancha.addEventListener?.('change', () => pintarLados());
 pintar(); pintarUni(); cargar();
 }

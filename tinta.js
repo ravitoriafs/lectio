@@ -370,7 +370,7 @@ const T = (() => {
     const p = pref[lapiz()], act = herr !== 'texto' && herr !== 'borra' && herr !== 'espacio' && herr !== 'lazo';
     A.$$('.f2 [data-op=ci]').forEach((b, i) => { const c = paleta()[i]; b.dataset.k = c; b.style.setProperty('--k', B.valor(c)); b.setAttribute('aria-label', B.nombre(c)); b.setAttribute('aria-pressed', act && p.c === c); });
     A.$('#raya').style.height = Math.max(2, Math.min(9, p.w / (herr === 'marca' || herr === 'cinta' ? 4 : 1))) + 'px';
-    [['auto', pref.auto], ['fija', document.body.classList.contains('fija')]].forEach(([o, on]) => A.$(`.f2 [data-op=${o}]`).setAttribute('aria-pressed', !!on));
+    [['auto', pref.auto], ['fija', document.body.classList.contains('fija')], ['dedo', pref.dedo]].forEach(([o, on]) => A.$(`.f2 [data-op=${o}]`).setAttribute('aria-pressed', !!on));
     A.$$('.f2 [data-x]').forEach(b => { b.hidden = pref.sacadas.includes(b.dataset.x); b.style.order = P.orden().indexOf(b.dataset.x) + 1; }); ['pluma', 'marca'].forEach(h => A.$(`.f2 [data-h=${h}]`).style.setProperty('--tinta', B.valor(pref[h].c))); document.body.classList.toggle('arriba', !!pref.arriba); P.mostrar();
   }
   function pintarDe(c) {
@@ -382,6 +382,7 @@ const T = (() => {
     else if (op === 'cont') conLazo(() => { if (elegidosDe().every(s => s.t === 't')) return A.avisar('Rodeá algo escrito a mano o resaltado'); const b = A.$('.f2 [data-op=cont]'); P.estilo(b.hidden ? A.$('.f2 [data-h=lazo]') : b); }, 'Rodeá lo que querés cambiar de estilo');
     else if (op === 'fija') { document.body.classList.toggle('fija'); mostrar(); A.avisar(document.body.classList.contains('fija') ? 'Hoja bloqueada: no se desplaza' : 'Hoja desbloqueada'); }
     else if (op === 'auto') { pref.auto = !pref.auto; guardarPref(); if (pref.auto && herr !== 'pluma') herramienta('pluma'); else mostrar(); A.avisar(pref.auto ? 'Lo que escribas a mano pasa a texto al hacer una pausa' : 'Tu letra queda como la escribís'); }
+    else if (op === 'dedo') { pref.dedo = !pref.dedo; guardarPref(); if (pref.dedo && (herr === 'texto' || herr === 'leer')) herramienta('pluma'); else mostrar(); A.avisar(pref.dedo ? 'El dedo escribe y dibuja. Para mover la hoja, volvé al teclado o apagá el dedo.' : 'El dedo vuelve a mover la hoja'); }
     else if (op === 'ender') conLazo(enderezar, 'Rodeá lo que querés enderezar');
     else if (op === 'atexto') conLazo(() => { const g = grupos(elegidos); soltar(); g.forEach(([k, ss]) => A.aTexto(k, ss)); }, 'Rodeá lo que querés pasar a texto');
     else if (op === 'quitarsel') { if (!elegidos.length) A.avisar('Primero rodeá lo que escribiste'); else { A.recordar([...new Set(elegidos.map(e => e.k))].map(x => ['ink:' + x, de(x)])); mover(() => null); elegidos = []; } }
