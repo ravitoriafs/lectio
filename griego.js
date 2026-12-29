@@ -136,8 +136,8 @@ const Griego = c => {
   // La biografía del santo y el icono se abren en la misma notita.
   function notita(b, t, ...xs) { const ya = b.classList.contains('on') && !nota.hidden; cerrarNota(); if (ya) return b.classList.remove('on'); b.classList.add('on'); nota.replaceChildren(cabeza(t), ...xs); nota.scrollTop = 0; ubicar(b); nota.querySelector('img')?.addEventListener('load', () => ubicar(b)); }
   function ubicar(b) {
-    if (!b.isConnected) return; nota.hidden = false; const q = b.getBoundingClientRect(), s = $('#izq').getBoundingClientRect(), n = nota.getBoundingClientRect(), ancho = innerWidth >= 700;
-    nota.style.left = (ancho ? Math.min(b.closest('.hero') ? $('#der').getBoundingClientRect().left + 8 : s.right + 8, innerWidth - n.width - 8) : (innerWidth - n.width) / 2) + 'px'; nota.style.top = Math.max(60, Math.min(q.top - 20, innerHeight - n.height - 12)) + 'px';
+    if (!b.isConnected) return; nota.hidden = false; const q = b.getBoundingClientRect(), v = b.closest('#izq .panel'), s = (v || $('#izq')).getBoundingClientRect(), n = nota.getBoundingClientRect(), ancho = innerWidth >= 700;
+    nota.style.left = (ancho ? Math.min(b.closest('.hero') ? $('#der').getBoundingClientRect().left + 8 : s.right + 8 + n.width > innerWidth && s.left > n.width + 16 ? s.left - n.width - 8 : s.right + 8, innerWidth - n.width - 8) : (innerWidth - n.width) / 2) + 'px'; nota.style.top = Math.max(60, Math.min(q.top - 20, innerHeight - n.height - 12)) + 'px';
   }
   addEventListener('keydown', e => { if (e.key === 'Escape') cerrarNota(); });
   addEventListener('pointerdown', e => { if (!nota.hidden && !e.target.closest('#pasaje,.citas,#bio,#icono,#tit')) cerrarNota(); }, true);

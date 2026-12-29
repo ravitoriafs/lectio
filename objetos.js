@@ -81,7 +81,7 @@ const Objetos = c => {
   // ----- lugar libre en la hoja que está usando -----
   function lugar(h, w = 220) {
     const b = ult?.isConnected ? ult : $('.pag[data-bloque=pd]'), s = b.closest('section'); if (!s.clientHeight) $(`#tabs [data-t=${s.id}]`).click();
-    const z = T.escala(b), r = b.getBoundingClientRect(), k = clave(b), ini = Math.max(8, (Math.max($('main').getBoundingClientRect().top, s.getBoundingClientRect().top) + (s.querySelector('.panel')?.offsetHeight || 0) - r.top) / z + 44);
+    const z = T.escala(b), r = b.getBoundingClientRect(), k = clave(b), ini = Math.max(8, (Math.max($('main').getBoundingClientRect().top, s.getBoundingClientRect().top) + (s.id === 'izq' && innerWidth >= 700 ? 0 : s.querySelector('.panel')?.offsetHeight || 0) - r.top) / z + 44);
     const oc = [...de(k).map(d => [d.y, pie(d)]), ...T.de(k).map(t => { const q = T.caja([t]); return [q.y, q.y2]; })], ran = document.createRange(), w_ = document.createTreeWalker($('.ed', b), 4);
     while (w_.nextNode()) { const m = w_.currentNode; for (const x of m.data.matchAll(/[^\n]+/g)) { ran.setStart(m, x.index); ran.setEnd(m, x.index + x[0].length); const q = ran.getBoundingClientRect(); oc.push([(q.top - r.top) / z, (q.bottom - r.top) / z]); } }
     let y = ini; oc.sort((p, q) => p[0] - q[0]).forEach(([p, q]) => { if (p < y + h + 12 && q > y - 6) y = q + 12; });

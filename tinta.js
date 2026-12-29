@@ -86,9 +86,9 @@ const T = (() => {
   const glosa = (b, k) => { b.classList.toggle('glosa', !!k); if (k) { b.dataset.ink = k; pintar(k, b); medir(); } else b.removeAttribute('data-ink'); };   // lo dibujado sobre los pasajes y los Padres de un versículo
   const bloque = (b, k) => { b.dataset.ink = k; pintar(k, b); };
   const pintarTodo = () => document.querySelectorAll('[data-ink]').forEach(b => pintar(b.dataset.ink, b));
-  const escala = b => b.classList.contains('mano') ? b.getBoundingClientRect().width / ANCHO_NOTA : b.classList.contains('glosa') ? base(b.closest('section')) * veces(b.closest('section')) : b.classList.contains('pag') ? b.getBoundingClientRect().width / anchoDe(b) : zoom;
+  const escala = b => b.classList.contains('mano') ? b.getBoundingClientRect().width / ANCHO_NOTA : b.classList.contains('glosa') ? baseGlosa(b) * (varias() && b.closest('#izq') ? 1 : veces(b.closest('section'))) : b.classList.contains('pag') ? b.getBoundingClientRect().width / anchoDe(b) : zoom;
   function medir() {                       // las notas a mano se agrandan o achican enteras con la columna
-    document.querySelectorAll('.glosa').forEach(b => b.querySelector(':scope>.ink>g')?.setAttribute('transform', `scale(${base(b.closest('section'))})`));
+    document.querySelectorAll('.glosa').forEach(b => b.querySelector(':scope>.ink>g')?.setAttribute('transform', `scale(${baseGlosa(b)})`));
     document.querySelectorAll('.mano').forEach(b => { const s = b.offsetWidth / ANCHO_NOTA; if (!s) return; b.style.height = b.dataset.alto * s + 'px'; b.style.backgroundSize = `100% ${34 * s}px`; b.style.backgroundPosition = `0 ${33 * s}px`; b.querySelector('.ink>g').setAttribute('transform', `scale(${s})`); });
   }
   const util = c => { const e = getComputedStyle(c); return c.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight); };
@@ -97,19 +97,25 @@ const T = (() => {
   function base(c) { const e = getComputedStyle(c), w = varias() ? A.$('main').clientWidth * PARTES[c.id] / 3.8 - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight) : util(c); return Math.min(w, util(c) || w) / ANCHO_PAG; }
   // Columnas minimizadas: las que quedan se agrandan hasta una vez y media, y si sobra lugar la hoja gana papel a la derecha.
   let altoC = 0; const TIRA = 44, MAXIMO = 1.5, cerradas = () => varias() ? pref.cols || [] : [];
-  function normal(c) {                     // el ancho útil que tendría con las tres columnas abiertas
-    const e = getComputedStyle(c), M = A.$('main').clientWidth, t = pref.tam, q = getComputedStyle(A.$('#centro')), pad = parseFloat(q.paddingLeft) + parseFloat(q.paddingRight);
-    return (t < 1 ? (M - Math.round((M * 1.7 / 3.8 - pad) * t + pad)) / 2.1 : M / (2.1 + 1.7 * t)) * PARTES[c.id] - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight);
+  const relleno = c => { const e = getComputedStyle(c); return parseFloat(e.paddingLeft) + parseFloat(e.paddingRight); };
+  const pideDe = b => { const k = b.dataset.ink; return Math.max(ANCHO_PAG, A.texto(b) || 0, ...de(k).filter(s => !s.u).flatMap(s => puntos(s).map(p => Math.min(p[0] - 20, 700))), A.ancho(k)); };
+  // La izquierda y las lecturas son una sola cosa: el mismo aumento y el mismo desplazamiento. Lo que ganan o pierden las dos se lo pasan a la derecha.
+  function par(cs) {
+    const m = A.$('main').clientWidth, M = m - TIRA * cs.length, pc = relleno(A.$('#centro')), pi = relleno(A.$('#der')), t = pref.tam, d = cs.includes('der') ? 0 : PARTES.der;
+    const n = Math.max(Math.floor((m / 3.8 - pi) / Math.min(1.5, (m * 1.7 / 3.8 - pc) / ANCHO)), Math.min(ANCHO, pideDe(A.$('#izq .pag'))));
+    const P = t < 1 ? pc + pi + t * (M * 2.7 / (2.7 + d) - pc - pi) : M * 2.7 * t / (2.7 * t + d), z = Math.min(2, (P - pc - pi) / (ANCHO + n)), centro = Math.round(ANCHO * z + pc);
+    return { n, z, centro, izq: Math.round(P) - centro, der: M - Math.round(P), pi };
   }
-  const aumento = () => { const M = A.$('main').clientWidth, t = pref.tam, q = getComputedStyle(A.$('#centro')), pad = parseFloat(q.paddingLeft) + parseFloat(q.paddingRight); return Math.min(1.5, (t < 1 ? Math.round((M * 1.7 / 3.8 - pad) * t + pad) - pad : Math.round(M * 1.7 * t / (2.1 + 1.7 * t)) - pad) / ANCHO); };
-  const veces = c => cerradas().length && c.id !== 'centro' && util(c) > 0 ? Math.min(MAXIMO, Math.max(1, util(c) / normal(c))) : 1;
+  function normal(c) { const q = par([]); return q[c.id] - q.pi; }        // el ancho útil que tendría con las tres columnas abiertas
+  const aumento = () => par([]).z;
+  const veces = c => cerradas().length && c.id === 'der' && util(c) > 0 || cerradas().includes('centro') && util(c) > 0 ? Math.min(MAXIMO, Math.max(1, util(c) / normal(c))) : 1;
+  const baseGlosa = b => { const s = b.closest('section'); return s.id === 'izq' && varias() ? (A.$('main').clientWidth / 3.8 - relleno(A.$('#der'))) / ANCHO_PAG : base(s); };   // la ventana de referencias no cambia de tamaño con las columnas
   const renglon = b => +b.dataset.re || anchoDe(b);   // hasta dónde llega el renglón: no cambia al maximizar
   function columnas(cs) { pref.cols = cs; guardarPref(); ajustar(); }
   function hoja(b) {
     const c = b.parentNode, w = util(c), ancha = b.classList.contains('ancha'); if (w <= 0) return;
     if (ancha) { b.style.zoom = varias() ? zoom : Math.min(1.5, w / ANCHO) * Math.min(1, pref.tam); return; }
-    const k = b.dataset.ink, t = A.texto(b), v = veces(c), wN = cerradas().length ? normal(c) : w, uno = Math.max(ANCHO_PAG, t || 0, ...de(k).filter(s => !s.u).flatMap(s => puntos(s).map(p => Math.min(p[0] - 20, 700))), A.ancho(k)),
-      zN = cerradas().length ? aumento() : zoom, re = junto(b) && uno * zN <= wN + 8 ? Math.max(uno, Math.floor(wN / zN)) : Math.round(Math.max(uno, wN / base(c))),   // el renglón de siempre, con las tres columnas abiertas
+    const t = A.texto(b), v = veces(c), wN = cerradas().length ? normal(c) : w, uno = pideDe(b), re = junto(b) ? Math.max(uno, par([]).n) : Math.round(Math.max(uno, wN / base(c))),   // el renglón de siempre, con las tres columnas abiertas
       une = junto(b) && !cerradas().includes('centro') && re * zoom <= w + 8, an = une ? Math.max(re, Math.floor(w / zoom)) : Math.max(re, Math.round(w * re / wN / v));
     b.dataset.an = an; b.dataset.re = re; b.style.width = an + 'px'; b.style.zoom = une ? zoom : w / an;   // unida: el mismo aumento que las lecturas, así cada nota sigue a la altura de su texto
     b.querySelector('.ed').style.width = t ? t + 'px' : an > re ? re + 'px' : '';   // con algo dibujado, los renglones no se mueven
@@ -118,14 +124,15 @@ const T = (() => {
     const m = A.$('main'), v = varias(), tam = Math.min(1, pref.tam), pad = v ? A.$('#centro').clientWidth - util(A.$('#centro')) : 0, cs = cerradas(), ab = Object.keys(PARTES).filter(x => !cs.includes(x)), sola = v && ab.join() === 'centro';
     const M = m.clientWidth - TIRA * cs.length, suma = ab.reduce((n, x) => n + PARTES[x], 0); ['izq', 'centro', 'der'].forEach(x => document.body.classList.toggle('sin-' + x, cs.includes(x)));
     m.style.setProperty('--c', v && tam < 1 ? Math.round((M * 1.7 / suma - pad) * tam + pad) + 'px' : (1.7 * Math.max(1, pref.tam)).toFixed(2) + 'fr'); m.style.setProperty('--tam', tam);
-    const an = { izq: 'minmax(0,1fr)', centro: sola ? 'minmax(0,1fr)' : `minmax(0,${m.style.getPropertyValue('--c')})`, der: 'minmax(0,1.1fr)' }; document.body.style.setProperty('--cols', Object.keys(an).map(x => cs.includes(x) ? TIRA + 'px' : an[x]).join(' '));
+    const dos = v && ab.includes('izq') && ab.includes('centro') ? par(cs) : null;
+    const an = dos ? { izq: ab.includes('der') ? dos.izq + 'px' : 'minmax(0,1fr)', centro: dos.centro + 'px', der: 'minmax(0,1fr)' } : { izq: 'minmax(0,1fr)', centro: sola ? 'minmax(0,1fr)' : `minmax(0,${m.style.getPropertyValue('--c')})`, der: 'minmax(0,1.1fr)' }; document.body.style.setProperty('--cols', Object.keys(an).map(x => cs.includes(x) ? TIRA + 'px' : an[x]).join(' '));
     const c = document.querySelector('#centro'), e = getComputedStyle(c), w = c.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight);
-    if (w > 0) { zoom = sola ? Math.min(w / ANCHO, 1.5 * pref.tam) : Math.min(1.5, w / ANCHO) * (v ? 1 : tam); document.querySelector('#hoja').style.zoom = zoom; m.style.setProperty('--z', zoom); }
+    if (w > 0) { zoom = dos ? dos.z : sola ? Math.min(w / ANCHO, 1.5 * pref.tam) : Math.min(1.5, w / ANCHO) * (v ? 1 : tam); document.querySelector('#hoja').style.zoom = zoom; m.style.setProperty('--z', zoom); }
     else if (v) zoom = aumento();
     document.querySelectorAll('.pag').forEach(hoja); const pi = document.querySelector('#izq .pag'), si = pi.parentNode, solaI = v && w <= 0 && pi.offsetWidth;
     if (w > 0) altoC = c.offsetHeight / zoom; if (solaI) m.style.setProperty('--z', pi.style.zoom); si.style.minHeight = solaI ? Math.max(3 * m.clientHeight, altoC * pi.style.zoom) + 'px' : '';   // sin las lecturas, la izquierda sigue igual de larga
     document.querySelector('#cols').style.paddingRight = m.offsetWidth - m.clientWidth + 'px';
-    document.querySelectorAll('.vers').forEach(x => { const s = x.closest('section'), k = veces(s), z = Math.min(1, Math.max(.7, pref.tam)); x.style.zoom = z * k; x.style.width = k > 1 ? normal(s) / z + 'px' : ''; }); medir();
+    document.querySelectorAll('.vers').forEach(x => { const s = x.closest('section'), suelta = v && s.id === 'izq', k = suelta ? 1 : veces(s), z = suelta ? 1 : Math.min(1, Math.max(.7, pref.tam)); x.style.zoom = z * k; x.style.width = k > 1 ? normal(s) / z + 'px' : ''; }); medir();
   }
 
   // ----- guardado: hasta 60 KB por documento -----
@@ -223,14 +230,14 @@ const T = (() => {
   }
   // Un trazo que pasa de una columna a otra se guarda por partes, una en cada columna, unidas por el mismo u.
   function repartir(g, ps) {
-    const cols = ['#izq', '#centro', '#der'].map(i => A.$(i)).filter(c => c.clientWidth), [l, t, z] = g.r; if (cols.length < 2) return [[g.k, g.s, ps]];
+    const cols = ['#izq', '#centro', '#der'].map(i => A.$(i)).filter(c => c.clientWidth), [l, t, z] = g.r; if (cols.length < 2 || varias() && g.b.closest('#ventana')) return [[g.k, g.s, ps]];   // lo que se escribe en la ventana queda en la ventana
     const rs = cols.map(c => c.getBoundingClientRect()), col = p => { const x = l + p[0] * z; let n = rs.findIndex(r => x < r.right); return n < 0 ? cols.length - 1 : n; }, casa = cols.findIndex(c => c.contains(g.b)), ns = ps.map(col);
     if (casa < 0 || ns.every(n => n === casa)) return [[g.k, g.s, ps]];
     const u = nuevoId(), o = []; let i = 0;
     while (i < ps.length) {
       let j = i; while (j + 1 < ps.length && ns[j + 1] === ns[i]) j++;
       const tramo = ps.slice(Math.max(0, i - 4), j + 5), c = cols[ns[i]], y = t + ps[i][1] * z; let b = g.b;
-      if (ns[i] !== casa) { const gl = c.querySelector('.glosa'), q = gl?.getBoundingClientRect(); b = c.id === 'centro' ? cercano(y) : q && y >= q.top && y <= Math.min(q.bottom, gl.closest('.panel').getBoundingClientRect().bottom) ? gl : c.querySelector('.pag'); }
+      if (ns[i] !== casa) { const gl = c.id === 'izq' && varias() ? null : c.querySelector('.glosa'), q = gl?.getBoundingClientRect(); b = c.id === 'centro' ? cercano(y) : q && y >= q.top && y <= Math.min(q.bottom, gl.closest('.panel').getBoundingClientRect().bottom) ? gl : c.querySelector('.pag'); }
       const r = b.getBoundingClientRect(), e = escala(b), q = b === g.b ? tramo : tramo.map(p => [(l + p[0] * z - r.left) / e, (t + p[1] * z - r.top) / e, p[2]]); o.push([b.dataset.ink, { ...g.s, i: nuevoId(), u, w: Math.round(g.s.w * z / e * 100) / 100 }, q]); i = j + 1;
     }
     return o;

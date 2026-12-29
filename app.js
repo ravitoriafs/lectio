@@ -146,7 +146,7 @@ document.addEventListener('selectionchange', () => {
 // Botones que solo tienen sentido con algo elegido
 function mostrarQue() {
   const enLazo = T.elegidos().length, h = document.body.dataset.h, lect = rango?.some(p => orig[p.k]), xs = enLazo ? [['atexto', 'Pasar a texto'], ['ender', 'Enderezar'], ['quitarsel', 'Borrar lo elegido']]
-    : h !== 'texto' ? [] : lect ? [['cambiar', 'Cambiar palabra'], ...($('#izq').clientHeight ? [] : [['griego', 'Griego y latín']]), ['no', 'Quitar formato']] : rango ? [['no', 'Quitar formato']] : [];
+    : h !== 'texto' ? [] : lect ? [['cambiar', 'Cambiar palabra'], ...($('#izq').clientHeight || rueda($('#izq')) !== $('#izq') ? [] : [['griego', 'Griego y latín']]), ['no', 'Quitar formato']] : rango ? [['no', 'Quitar formato']] : [];
   const c = $('#ctx'); c.hidden = !xs.length || !$('#cambio').hidden; c.replaceChildren(...xs.map(([o, t]) => { const b = el('button', { textContent: t }); b.dataset.op = o; return b; }));
   document.documentElement.style.setProperty('--pie', (h === 'texto' && !document.body.classList.contains('arriba') ? $('#abajo').offsetHeight : 0) + 10 + 'px');
   if (h === 'texto') estadoTexto();
@@ -464,8 +464,8 @@ HOJAS.forEach(s => {
 // Lo escrito no se mueve de su lugar: ni cuando aparecen los pasajes, ni cuando se abre o se cierra el teclado.
 // En la tablet la izquierda y el medio se desplazan juntas (las mueve main); en el teléfono, cada columna por su cuenta.
 const rueda = s => s.id !== 'der' && matchMedia('(min-width:700px)').matches ? $('main') : s;
-const altoPanel = s => rueda(s) === s && s.querySelector('.panel')?.offsetHeight || 0, enPanel = (n, behavior) => { const p = n.closest('.panel'); p.scrollTo({ top: p.scrollTop + n.getBoundingClientRect().top - p.getBoundingClientRect().top - 10, behavior }); };
-const subirPaneles = () => $$('.panel').forEach(p => { p.scrollTop = 0; });
+const altoPanel = s => rueda(s) === s && s.querySelector('.panel')?.offsetHeight || 0, enPanel = (n, behavior) => { const p = n.closest('.panel'); p.classList.remove('cerrada'); p.scrollTo({ top: p.scrollTop + n.getBoundingClientRect().top - p.getBoundingClientRect().top - 10, behavior }); };
+const subirPaneles = () => $$('.panel').forEach(p => { p.scrollTop = 0; p.classList.remove('cerrada'); });
 let ancla = null, altoVentana = innerHeight;
 function volverAlLugar() {
   if (!ancla || ancla.st === null) return; const { s: col, n } = ancla, s = rueda(col), va = ancla.st + altoPanel(col);
