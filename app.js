@@ -47,7 +47,7 @@ async function cargar() {
     locales('').forEach(([k, d]) => { if (!/^(pend|draft|pref)/.test(k)) store.set(k, d); });
     estado('Guardado solo en este aparato');
   }
-  listo = true; T.cargar(); O.limpiar(); pintar(); pintarUni(); T.pintarTodo();
+  listo = true; T.cargar(); O.limpiar(); pintar(); pintarUni(); T.pintarTodo(); T.ajustar();
 }
 
 // ---------- texto con formato: lista de tramos {t,u,h,c,o} ----------

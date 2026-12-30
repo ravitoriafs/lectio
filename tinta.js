@@ -181,7 +181,7 @@ const T = (() => {
     const c = document.querySelector('#centro'), e = getComputedStyle(c), w = c.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight);
     if (w > 0) { zoom = dos ? dos.z : zs ? zs : sola ? Math.min(w / ANCHO, 1.5 * pref.tam) : Math.min(1.5, w / ANCHO) * (v ? 1 : pref.tam); document.querySelector('#hoja').style.zoom = zoom; m.style.setProperty('--z', zoom); }
     else if (v) zoom = aumento();
-    document.querySelectorAll('.pag').forEach(hoja); const pi = document.querySelector('#izq .pag'), si = pi.parentNode, solaI = v && w <= 0 && pi.offsetWidth;
+    document.querySelectorAll('.pag').forEach(b => hoja(b)); const pi = document.querySelector('#izq .pag'), si = pi.parentNode, solaI = v && w <= 0 && pi.offsetWidth;
     if (w > 0) altoC = c.offsetHeight / zoom; if (solaI) m.style.setProperty('--z', pi.style.zoom); si.style.minHeight = solaI ? Math.max(3 * m.clientHeight, altoC * pi.style.zoom) + 'px' : '';   // sin las lecturas, la izquierda sigue igual de larga
     document.querySelector('#cols').style.paddingRight = m.offsetWidth - m.clientWidth + 'px';
     dispatchEvent(new Event('lectio:tam'));
@@ -512,7 +512,7 @@ const T = (() => {
   // Lo que queda por debajo de una altura baja o sube junto.
   const correr = (k, y, dy) => poner(k, de(k).map(s => { const ps = puntos(s); return ve(s) && Math.min(...ps.map(p => p[1])) >= y - 3 ? { ...suelto(s), p: escribir(ps.map(p => [p[0], p[1] + dy, p[2]]), s.e) } : s; }));
   const quitar = (k, ss) => poner(k, de(k).filter(s => !ss.some(x => x.i === s.i)));
-  return { columnas, zVentana: () => zVers(A.$('#izq')), renglon, glosa, pulir, pref: () => pref, cambiar: x => { Object.assign(pref, x); guardarPref(); mostrar(); }, herr: () => herr, lapiz, paleta, elegidos: () => elegidos, escala, anchoDe, caja, foto, quitar, correr, vaciar, crecer, nuevoId,
+  return { columnas, ajustar, zVentana: () => zVers(A.$('#izq')), renglon, glosa, pulir, pref: () => pref, cambiar: x => { Object.assign(pref, x); guardarPref(); mostrar(); }, herr: () => herr, lapiz, paleta, elegidos: () => elegidos, escala, anchoDe, caja, foto, quitar, correr, vaciar, crecer, nuevoId,
     grupoDe, enGrupo: () => elegidosDe().some(s => s.gr),
     lectio: id => { A.lectio = id; A.$$('[data-bloque]').forEach(b => bloque(b, id + '_' + b.dataset.bloque)); P.vaciar(); }, nuevoTrazo, trazar, escribir, gotero, elegidosDe, estilar, iniciar, bloque, pintarTodo, medir, cargar, de, poner, soltar, accion, herramienta, puntos, ve, partes: u => hermanos([u]) };
 })();
