@@ -573,7 +573,7 @@ function cargarLectio(l) {
   L.lecturas.forEach(x => (x.v || []).forEach(([k, n, t]) => { orig[k] = t; num[k] = n; lectDe[k] = x; }));
   abiertas.clear(); L.lecturas.forEach(x => x.abierta && abiertas.add(x.id)); desplegadas.clear();
   EDS.pi = 'pag-' + L.id + '-i'; EDS.pd = 'pag-' + L.id + '-d'; EDS.pc = 'pag-' + L.id + '-c'; sel = rango = null; undo = []; redo = []; varios.clear(); if ($('#varios')) $('#varios').hidden = true;
-  const [a, m, d] = L.cuando.split('-'); $('#titulo span').textContent = 'Lectio ' + L.titulo; $('#dia').textContent = L.dia; $('#tit').textContent = L.titulo; $('#sub').textContent = L.sub; $('#sub').hidden = !L.sub;
+  const [a, m, d] = L.cuando.split('-'); $('#titulo span').textContent = 'Ruminatio · ' + L.titulo; $('#dia').textContent = L.dia; $('#tit').textContent = L.titulo; $('#sub').textContent = L.sub; $('#sub').hidden = !L.sub;
   $('#bio').hidden = !L.bio; $('#bio').textContent = (L.bio?.rotulo || 'Síntesis biográfica') + ' ›'; $('#tit').classList.toggle('bio', !!L.bio); const ic = $('#icono'); ic.hidden = !L.icono; if (L.icono) { const i = $('img', ic); i.src = L.icono[0]; i.alt = L.icono[1]; i.style.objectPosition = L.icono[4]; }
   $('#cuando').textContent = `${L.tiempo} · Domingo ${+d} de ${new Date(a, m - 1, d).toLocaleDateString('es', { month: 'long' })}`;
 }
