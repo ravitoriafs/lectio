@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RUMINATIO</title>
+<title>THELOS</title>
 <meta name="description" content="Lectio divina de los domingos, como una página glosada medieval.">
 <meta name="theme-color" content="#f8f6f2" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#161310" media="(prefers-color-scheme: dark)">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="iconos-app/192.png"><link rel="apple-touch-icon" href="iconos-app/180.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="iconos-app/thelos-192.png"><link rel="apple-touch-icon" href="iconos-app/thelos-180.png">
 <link rel="stylesheet" href="letras.css">
 <style>
 :root{color-scheme:light dark;
@@ -60,7 +60,7 @@ span[data-h]{background:var(--marca);border-radius:3px}
 [data-c=rojo]{color:var(--rojo)}[data-c=azul]{color:var(--azul)}[data-c=verde]{color:var(--verde)}[data-c=violeta]{color:var(--violeta)}[data-c=naranja]{color:var(--naranja)}
 #barra{background:var(--card);border-bottom:1px solid var(--line);user-select:none;-webkit-user-select:none}
 #barra .f1{display:flex;align-items:center;gap:8px;padding:2px 8px 2px 18px}
-#titulo{flex:0 1 auto;margin-right:auto;display:flex;align-items:center;gap:4px;min-height:44px;font:600 20px/1.2 var(--serif)}#titulo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#titulo svg{width:20px!important;height:20px!important;color:var(--blue)}
+#titulo{flex:0 1 auto;margin-right:auto;display:flex;align-items:center;gap:4px;min-height:44px;font:600 20px/1.2 var(--serif)}#titulo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#titulo .marca{flex:none;width:28px;height:28px;margin-right:5px;border-radius:7px;box-shadow:0 0 0 1px #0002}#titulo svg{width:20px!important;height:20px!important;color:var(--blue)}
 .indice .op{padding:8px 16px!important}.indice .op>span{display:grid;grid-template-columns:auto 1fr;column-gap:16px;text-align:left}.indice i{font:400 15px/1.5 "Source Sans 3",sans-serif;color:var(--soft);grid-row:span 2;font-variant-numeric:tabular-nums}.indice b{font:600 17px/1.3 var(--serif)}.indice small{font-size:14px;color:var(--soft)}
 #estado{margin:0 6px 0 0;white-space:nowrap}
 .der{display:flex;justify-content:flex-end;align-items:center;flex:none}
@@ -251,8 +251,8 @@ form label{font-size:14px;font-weight:600}
 @media(max-width:1000px){#abajo{gap:2px}main>section{padding:14px 10px 40px}#centro{padding:0 15px}#izq h2,#der h2{font-size:20px}.card .ab{padding-left:13px}.card .c{padding:0 13px 14px}}
 @media(max-width:699px){main{grid-template-columns:minmax(0,1fr)}main>section{display:none!important;padding-inline:16px}body[data-tab=izq] #izq,body[data-tab=der] #der{display:flex!important}body[data-tab=centro] #centro{display:block!important}#titulo{font-size:16px}#barra .f1{padding-left:10px}#estado{display:none}.der>button{min-width:38px}
 #tabs{display:flex;gap:4px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}#tabs button{flex:1;min-height:44px;border-radius:12px;text-align:center;font-size:15px}#tabs [aria-pressed=true]{background:var(--bg);font-weight:600}}
-#franja{position:fixed;left:50%;bottom:calc(66px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 44px rgba(40,20,10,.22);padding:8px 8px 8px 18px;font-size:15px}
 #varios{position:fixed;left:50%;bottom:calc(66px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 44px rgba(40,20,10,.22);padding:8px 8px 8px 18px;font-size:15px}#varios[hidden]{display:none}#varios .x{width:44px;height:44px;flex:none;text-align:center;font-size:22px;color:var(--soft)}.v.varios{background:var(--sel);box-shadow:inset 3px 0 var(--blue)}.v>i{-webkit-touch-callout:none}
+#franja{position:fixed;left:50%;bottom:calc(66px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 44px rgba(40,20,10,.22);padding:8px 8px 8px 18px;font-size:15px}
 #franja .x{width:44px;height:44px;flex:none;text-align:center;font-size:22px;color:var(--soft)}
 #panel .opc{display:flex;align-items:center;width:100%;min-height:48px;color:var(--blue);font-size:15px;border-top:1px solid var(--line)}
 #panel .lead{margin:0 0 8px}#panel h3+.opc{border-top:0}

@@ -1,4 +1,4 @@
-# LECTIO
+# THELOS
 
 Lectio divina de los domingos, en tres columnas, como una página glosada medieval: las lecturas al centro, los pasajes relacionados a un lado y los Padres de la Iglesia al otro, con lugar para escribir con teclado o lápiz.
 

@@ -66,15 +66,15 @@
     let invita = null; const COMO = ios ? 'Tocá el botón Compartir del navegador y elegí «Agregar a inicio».' : 'En el menú ⋮ de Chrome, elegí «Instalar app» o «Agregar a pantalla principal».';
     const instalar = async () => { franja.hidden = true; if (!invita) { dice.textContent = COMO; return; } const i = invita; invita = null; i.prompt(); if ((await i.userChoice).outcome === 'accepted') bi.hidden = true; };
     const bi = boton('Instalar en este aparato', instalar); bi.hidden = !!instalada;
-    addEventListener('beforeinstallprompt', e => { e.preventDefault(); invita = e; if (!localStorage.getItem('lectio:pref-invitada')) { try { localStorage.setItem('lectio:pref-invitada', '1'); } catch {} mostrar('Instalá RUMINATIO para abrirla como una app.', 'Instalar', instalar); } });
-    const compartir = async () => { const url = new URL('./', location.href).href; try { if (navigator.share) return await navigator.share({ title: 'LECTIO', url }); await navigator.clipboard.writeText(url); dice.textContent = 'Enlace copiado.'; } catch (e) { if (e.name !== 'AbortError') dice.textContent = url; } };
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); invita = e; if (!localStorage.getItem('lectio:pref-invitada')) { try { localStorage.setItem('lectio:pref-invitada', '1'); } catch {} mostrar('Instalá THELOS para abrirla como una app.', 'Instalar', instalar); } });
+    const compartir = async () => { const url = new URL('./', location.href).href; try { if (navigator.share) return await navigator.share({ title: 'THELOS', url }); await navigator.clipboard.writeText(url); dice.textContent = 'Enlace copiado.'; } catch (e) { if (e.name !== 'AbortError') dice.textContent = url; } };
     const guardar = async () => {
       document.activeElement?.blur(); dice.textContent = 'Preparando la copia…';
-      try { const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(await copia())], { type: 'application/json' })), download: `lectio-copia-${new Date().toLocaleDateString('sv')}.json` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); dice.textContent = 'La copia quedó en las descargas de este aparato.'; }
+      try { const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(await copia())], { type: 'application/json' })), download: `thelos-copia-${new Date().toLocaleDateString('sv')}.json` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); dice.textContent = 'La copia quedó en las descargas de este aparato.'; }
       catch { dice.textContent = 'No se pudo hacer la copia.'; }
     };
     const elegir = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
-      const [f] = elegir.files; elegir.value = ''; if (!f) return; let x; try { x = leer(await f.text()); } catch { dice.textContent = 'Ese archivo no es una copia de RUMINATIO.'; return; }
+      const [f] = elegir.files; elegir.value = ''; if (!f) return; let x; try { x = leer(await f.text()); } catch { dice.textContent = 'Ese archivo no es una copia de THELOS.'; return; }
       const seguir = async () => { try { await traer(x); location.reload(); } catch { dice.textContent = 'No se pudo traer la copia. Lo que tenías sigue igual.'; } };
       const n = await pisadas(x); if (!n) return seguir();
       dice.replaceChildren(`En ${n === 1 ? 'un lugar' : n + ' lugares'} ya escribiste algo distinto en este aparato, y la copia lo reemplaza. `, el('button', { className: 'link', textContent: 'Traer igual', onclick: seguir }), ' ', el('button', { className: 'link', textContent: 'Dejar como está', onclick: () => { dice.textContent = ''; } }));
@@ -85,7 +85,7 @@
     // ---------- sin conexión y actualizaciones ----------
     const sw = navigator.serviceWorker; if (!sw) return;
     const habia = !!sw.controller; let reg;
-    sw.addEventListener('controllerchange', () => { if (habia) mostrar('Hay una versión nueva de RUMINATIO.', 'Actualizar', () => location.reload()); });
+    sw.addEventListener('controllerchange', () => { if (habia) mostrar('Hay una versión nueva de THELOS.', 'Actualizar', () => location.reload()); });
     sw.addEventListener('message', e => { if (e.data === 'lista' && !habia) mostrar('Lista: ya podés usarla sin conexión.', invita && !instalada ? 'Instalar' : '', instalar, 12); });
     sw.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; }).catch(() => {});
     let vista = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - vista > 18e5) { vista = Date.now(); reg?.update().catch(() => {}); } });
