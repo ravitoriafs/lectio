@@ -35,6 +35,7 @@ const Objetos = c => {
     const asa = el('span', { className: 'asa', textContent: '✥', title: 'Mover' }), man = el('div', { className: 'man' }, asa);
     if (d.t === 'img') man.append(bot('⤢', 'Ver grande', () => ver(d)));
     if (d.t === 'tabla') man.append(...[['+ fila', g => g.push(g[0].map(() => ''))], ['− fila', g => g.length > 1 && g.pop()], ['+ col.', g => g.forEach(r => r.push(''))], ['− col.', g => g[0].length > 1 && g.forEach(r => r.pop())]].map(([t, f]) => bot(t, t, () => { sucios.get(d.id)?.baja(); const x = store.get(d.id), g = celdas(x); recordar([['doc:' + d.id, x]]); f(g); poner(d.id, { f: JSON.stringify(g) }); otra(d.id); })));
+    man.append(bot('⇄', 'Pasar a otra columna', e => c.ofrecer(e.currentTarget, n.closest('main>section').id, col => { if (c.relojes[d.id]) c.guardarEd(d.id); T.pasarCosa(d.id, col); })));
     man.append(bot('×', 'Borrar', () => borrar(d.id)));
     const esq = el('div', { className: 'esq' }); n.append(...contenido(d, n), man, esq);
     n.addEventListener('click', e => { e.stopPropagation(); if (!T.herr().match(/texto|leer/)) return; if (T.herr() === 'texto') marcar(n); else if (d.t === 'img') ver(d); });
@@ -53,22 +54,41 @@ const Objetos = c => {
   }
   function arrastra(asa, n, tam) {
     let g = null;
-    asa.addEventListener('pointerdown', e => { if (!c.listo()) return; e.preventDefault(); e.stopPropagation(); const d = store.get(n.dataset.id), b = n.closest('[data-ink]'); g = { x: e.clientX, y: e.clientY, d, b, z: T.escala(b) }; asa.setPointerCapture(e.pointerId); });
-    asa.addEventListener('pointermove', e => { if (!g) return; const dx = (e.clientX - g.x) / g.z, dy = (e.clientY - g.y) / g.z; g.fue = true; if (tam) { n.style.maxWidth = 'none'; n.style.width = Math.max(50, g.d.w + dx) + 'px'; if (g.d.t === 'dibujo') T.medir(); } else { n.style.left = g.d.x + dx + 'px'; n.style.top = g.d.y + dy + 'px'; } });
+    asa.addEventListener('pointerdown', e => { if (!c.listo()) return; e.preventDefault(); e.stopPropagation(); const d = store.get(n.dataset.id), b = n.closest('[data-ink]'); g = { x: e.clientX, y: e.clientY, d, b, z: T.escala(b), va: tam ? null : T.llevarCosa(d.id || n.dataset.id, b, e.clientX, e.clientY) }; asa.setPointerCapture(e.pointerId); });
+    asa.addEventListener('pointermove', e => { if (!g) return; const dx = (e.clientX - g.x) / g.z, dy = (e.clientY - g.y) / g.z; g.fue = true; if (tam) { n.style.maxWidth = 'none'; n.style.width = Math.max(50, g.d.w + dx) + 'px'; if (g.d.t === 'dibujo') T.medir(); } else { if (!g.lleva && c.relojes[n.dataset.id]) c.guardarEd(n.dataset.id); g.lleva = true; g.va.mueve(e.clientX, e.clientY); } });
     const fin = e => {
-      const q = g; g = null; if (!q?.fue) return; if (c.relojes[n.dataset.id]) c.guardarEd(n.dataset.id);
-      recordar([['doc:' + n.dataset.id, store.get(n.dataset.id)]]); const r = n.getBoundingClientRect(); let b = q.b;
-      if (!tam) { n.style.visibility = 'hidden'; const o = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-ink]:not(.mano)'); n.style.visibility = ''; if (o) b = o; }
+      const q = g; g = null; if (!q?.fue) return; if (!tam) { q.va.deja(); return marcar(nodos.get(n.dataset.id)); } if (c.relojes[n.dataset.id]) c.guardarEd(n.dataset.id);
+      recordar([['doc:' + n.dataset.id, store.get(n.dataset.id)]]); const r = n.getBoundingClientRect(), b = q.b;
       const br = b.getBoundingClientRect(), z = T.escala(b), y = Math.max(0, (r.top - br.top) / z), w = r.width / z;
-      poner(n.dataset.id, { b: clave(b), sg: '', x: Math.max(0, Math.min((r.left - br.left) / z, br.width / z - 40)), y, w: Math.min(w, br.width / z), ...(q.d.l ? tam ? { l: 2 } : { m: Math.max(40, Math.min(q.d.m || w, br.width / z - Math.max(0, (r.left - br.left) / z))) } : {}) }); pintar(clave(b), b); if (b !== q.b) pintar(clave(q.b), q.b);
+      poner(n.dataset.id, { b: clave(b), sg: '', x: Math.max(0, Math.min((r.left - br.left) / z, br.width / z - 40)), y, w: Math.min(w, br.width / z), ...(q.d.l ? { l: 2 } : {}) }); pintar(clave(b), b);
     };
     asa.addEventListener('pointerup', fin); asa.addEventListener('pointercancel', fin);
   }
+  // ----- lo que se elige, se mueve y se agranda con el lazo -----
+  const nodo_ = id => { const n = nodos.get(id); return n?.isConnected && n.getBoundingClientRect().width ? n : null; }, visibles = () => [...nodos].filter(([id]) => nodo_(id));
+  const dentro = f => visibles().filter(([, n]) => { const r = n.getBoundingClientRect(); let v = 0; for (let i = 1; i < 4; i++) for (let j = 1; j < 4; j++) if (f(r.left + r.width * i / 4, r.top + r.height * j / 4)) v++; return v > 4; }).map(([id]) => id);
+  const en = (x, y) => visibles().findLast(([, n]) => { const r = n.getBoundingClientRect(), s = n.closest('main>section').getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && x >= s.left && x <= s.right; })?.[0];
+  const delGrupo = gs => visibles().map(([id]) => id).filter(id => gs.has(store.get(id)?.gr));
+  function mudar(id, b, x, y, e, borde) {  // a otro bloque, con lugar y ancho en las medidas de ese bloque
+    const d = store.get(id), n = nodos.get(id), antes = n?.closest('[data-ink]'), k = clave(b); if (!d) return; if (k !== d.b) c.fijar(k); const w = Math.max(24, d.w * e);
+    poner(id, { b: k, sg: '', x: Math.max(0, x), y: Math.max(0, y), w, ...(d.l === 1 ? { m: Math.max(40, w, Math.min((d.m || w) * e, borde - x)) } : {}) }); pintar(k, b); if (antes && antes !== b) pintar(clave(antes), antes); if (d.t === 'dibujo') T.medir();
+  }
+  function correr(id, dx, dy) { const d = store.get(id), b = nodos.get(id)?.closest('[data-ink]'); if (!d || !b) return; const z = T.escala(b); poner(id, { sg: '', x: Math.max(0, d.x + dx / z), y: Math.max(0, d.y + dy / z) }); pintar(clave(b), b); }
+  function agrandar(id, l, t, f) {         // una imagen crece entera; un texto, con su letra
+    const d = store.get(id), n = nodos.get(id), b = n?.closest('[data-ink]'); if (!d || !b) return; const z = T.escala(b), q = b.getBoundingClientRect(), x = { sg: '', x: Math.max(0, (l - q.left) / z), y: Math.max(0, (t - q.top) / z), w: Math.max(24, d.w * f), ...(d.m ? { m: Math.max(24, d.m * f) } : {}) };
+    if (d.runs && f !== 1) x.runs = d.runs.map(r => { const { z: g, ...s } = r; return { ...s, p: Math.round(Math.max(6, Math.min(96, (r.p || 17 * ({ 1: .82, 3: 1.25, 4: 1.55 }[g] || 1)) * f)) * 10) / 10 }; });
+    poner(id, x); if (x.runs) c.ver($('.txt', n), x.runs); pintar(clave(b), b); if (d.t === 'dibujo') T.medir();
+  }
+  function ponerTexto(runs, col, alto) {   // un texto que llega de otra columna, a la misma altura
+    const m = $('main').getBoundingClientRect(), y = Math.max(m.top + 12, Math.min(m.bottom - 80, alto ?? m.top + 120)), b = col === 'centro' ? T.cercano(y) : $(`#${col} .pag`), z = T.escala(b), q = b.getBoundingClientRect(), [a, h] = T.papel(b), k = clave(b), id = id_(), w = Math.min(h - a - 16, 40 + 9 * Math.max(...runs.map(r => r.t).join('').split('\n').map(t => t.length)));
+    c.fijar(k); guardar(id, { t: 'caja', l: 2, b: k, x: Math.max(0, a + 8), y: Math.max(0, (y - q.top) / z), w, runs, texto: runs.map(r => r.t).join(''), lectio: L.id }); pintar(k, b); senalar(id); return id;
+  }
+  const senalar = id => { if (T.herr() !== 'texto') return; marcar(nodos.get(id)); nodos.get(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
   const basura = f => { let x = []; try { x = JSON.parse(localStorage.getItem('lectio:pref-borrados') || '[]'); } catch {} f && localStorage.setItem('lectio:pref-borrados', JSON.stringify(f(x))); return x; };
-  function borrar(id) {
-    if (c.relojes[id]) c.guardarEd(id); const d = store.get(id); if (!d) return; if (graba?.id === id) parar(); recordar([['doc:' + id, d]]); guardar(id, null); const b = nodos.get(id)?.closest('[data-ink]'); nodos.get(id)?.remove(); nodos.delete(id); if (b) pintar(clave(b), b);
+  function borrar(id) { if (c.relojes[id]) c.guardarEd(id); const d = store.get(id); if (!d) return; recordar([['doc:' + id, d]]); sacar(id); avisar('Borrado. Podés deshacerlo con la flecha.'); }
+  function sacar(id) {
+    const d = store.get(id); if (!d) return; if (graba?.id === id) parar(); guardar(id, null); const b = nodos.get(id)?.closest('[data-ink]'); nodos.get(id)?.remove(); nodos.delete(id); if (b) pintar(clave(b), b);
     if (d.a || d.t === 'audio') try { basura(x => [...x, { id, a: d.a || '', n: d.n || 0, t: d.t }]); } catch {}
-    avisar('Borrado. Podés deshacerlo con la flecha.');
   }
   // Las fotos y los sonidos borrados se eliminan de verdad recién al volver a abrir la página, por si deshace.
   async function limpiar() {
@@ -226,5 +246,5 @@ const Objetos = c => {
   }
   const rehacer = () => { nodos.forEach(n => n.remove()); nodos.clear(); [...c.vivos.keys()].forEach(k => k.startsWith('obj-') && c.vivos.delete(k)); };
   addEventListener('pagehide', () => [...sucios.values()].forEach(x => x.baja()));
-  return { libre, nueva, grabando: () => !!graba, de, pie, fondo, ultimo, pintar, rehacer, limpiar, accion, audios, icono, aTexto };
+  return { nodo: nodo_, dentro, en, delGrupo, mudar, correr, agrandar, ponerTexto, senalar, sacar, libre, nueva, grabando: () => !!graba, de, pie, fondo, ultimo, pintar, rehacer, limpiar, accion, audios, icono, aTexto };
 };

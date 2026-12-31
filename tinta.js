@@ -3,8 +3,8 @@ const T = (() => {
   const NS = 'http://www.w3.org/2000/svg', ANCHO = 420, ANCHO_NOTA = 300, ANCHO_PAG = 240, MAX = 60000;
   const FIJOS = ['negro', 'rojo', 'azul', 'verde', 'violeta', 'naranja', 'amarillo'];
   const tinta = new Map();                 // bloque -> trazos (las listas nunca se modifican, se reemplazan)
-  let A, zoom = 1, herr = 'texto', gesto = null, elegidos = [], hizo = false;
-  let pref = { pluma: { c: 'negro', w: 2.5 }, marca: { c: 'amarillo', w: 16 }, borra: 'trazo', dedo: false, tam: 1, tamD: 0, tema: '', estilo: '', cinta: { c: '#d8c39a', w: 26 }, auto: false, sacadas: [], orden: [], favs: [], solo: '', laser: { c: 'rojo', w: 5 }, arriba: false, forma: 0,
+  let A, zoom = 1, herr = 'texto', gesto = null, elegidos = [], cosas = [], hizo = false;   // cosas: los textos, notas e imágenes que se eligieron con el lazo
+  let pref = { pluma: { c: 'negro', w: 2.5 }, marca: { c: 'amarillo', w: 16 }, borra: 'trazo', goma: 18, dedo: false, tam: 1, tamD: 0, tema: '', estilo: '', cinta: { c: '#d8c39a', w: 26 }, auto: false, sacadas: [], orden: [], favs: [], solo: '', laser: { c: 'rojo', w: 5 }, arriba: false, forma: 0,
     pal: { pluma: ['negro', 'violeta', 'azul', 'rojo', '#c98a00'], marca: ['amarillo', 'verde', 'azul', 'violeta', 'rojo'] } };
   const anchoDe = b => b.classList.contains('ancha') ? ANCHO : +b.dataset.an || ANCHO_PAG;   // la hoja de abajo de las lecturas es más ancha
   const vistas = new Set(); let pendiente = null, frescos = [], relojAuto = 0;
@@ -91,24 +91,30 @@ const T = (() => {
   // ----- lo elegido con el lazo: un marco con un asa en la esquina para agrandarlo o achicarlo y otra arriba para girarlo; con dos dedos, las dos cosas -----
   const ASA = 26;
   function marco(oculto) {
-    const sv = document.querySelector('#lazo'); if (!sv) return; let m = sv.querySelector('.marco'); const c = !oculto && elegidos.length && cajaElegidos();
+    const sv = document.querySelector('#lazo'); if (!sv) return; let m = sv.querySelector('.marco'); const c = !oculto && cuantos() && cajaElegidos();
     if (!c) { m?.remove(); return; }
     if (!m) { m = document.createElementNS(NS, 'g'); m.setAttribute('class', 'marco'); m.innerHTML = '<rect class="caja"/><circle class="asa" r="9"/><line class="palo"/><g class="gira"><circle class="asa" r="14"/><path d="M5.500 -3.500A6.500 6.500 0 1 0 6.500 1.500M6 -7.500V-3H1.500"/></g>'; sv.append(m); }
     const [r, a, l, g] = m.children, q = asaGira(c); r.setAttribute('x', c.l); r.setAttribute('y', c.t); r.setAttribute('width', c.r - c.l); r.setAttribute('height', c.b - c.t); a.setAttribute('cx', c.r); a.setAttribute('cy', c.b);
-    l.setAttribute('x1', q[0]); l.setAttribute('x2', q[0]); l.setAttribute('y1', q[2]); l.setAttribute('y2', q[1]); g.setAttribute('transform', `translate(${q[0]} ${q[1]})`);
+    l.setAttribute('x1', q[0]); l.setAttribute('x2', q[0]); l.setAttribute('y1', q[2]); l.setAttribute('y2', q[1]); g.setAttribute('transform', `translate(${q[0]} ${q[1]})`); [l, g].forEach(x => { x.style.display = elegidos.length ? '' : 'none'; });   // solo la letra a mano se gira
   }
   // El asa de girar va arriba del marco; si ahí no se ve, abajo.
   const asaGira = c => { const r = A.$('main').getBoundingClientRect(), x = Math.max(r.left + 20, Math.min(r.right - 20, (c.l + c.r) / 2)); return c.t - 54 > r.top ? [x, c.t - 36, c.t] : [x, Math.min(r.bottom - 20, c.b + 36), c.b]; };
   const enGira = e => { const c = elegidos.length && cajaElegidos(); if (!c) return null; const q = asaGira(c); return Math.hypot(e.clientX - q[0], e.clientY - q[1]) < ASA ? c : null; };
   const recto = a => { const v = Math.round(a / 90) * 90; return Math.abs(a - v) < 4 ? v : a; };      // cerca de derecho, se endereza solo
-  const enAsa = e => { const c = elegidos.length && cajaElegidos(); return c && Math.hypot(e.clientX - c.r, e.clientY - c.b) < ASA ? c : null; };
+  const enAsa = e => { const c = cuantos() && cajaElegidos(); return c && Math.hypot(e.clientX - c.r, e.clientY - c.b) < ASA ? c : null; };
   function verEscala(ax, ay, f, a = 0) {          // mientras se arrastra: solo se ve, todavía no se guarda
     document.querySelectorAll('.ink .sl').forEach(p => { const b = p.closest('[data-ink]'), s = escala(b), q = b.getBoundingClientRect(), x = (ax - q.left) / s, y = (ay - q.top) / s;
       p.setAttribute('transform', `translate(${x} ${y}) rotate(${a}) scale(${f}) translate(${-x} ${-y})`); });
+    cosas.forEach(id => { const n = A.cosas.nodo(id); if (!n) return; if (!medidas.has(id)) medidas.set(id, n.getBoundingClientRect()); const r = medidas.get(id), z = escala(n.closest('[data-ink]')), [l, t] = esquina(r, ax, ay, f, a); n.style.transformOrigin = '0 0'; n.style.transform = `translate(${(l - r.left) / z}px,${(t - r.top) / z}px) scale(${f})`; });
   }
+  // Los textos y las imágenes quedan siempre derechos: al girar, van con lo demás pero no se tuercen.
+  const medidas = new Map(), esquina = (r, ax, ay, f, a) => { const w = r.width / 2, h = r.height / 2, x = r.left + w - ax, y = r.top + h - ay, g = a * Math.PI / 180, si = Math.sin(g) * f, co = Math.cos(g) * f; return [ax + x * co - y * si - w * f, ay + x * si + y * co - h * f]; };
+  const quietas = () => { medidas.clear(); cosas.forEach(id => { const n = A.cosas.nodo(id); if (n) n.style.transform = ''; }); };
   function escalar(ax, ay, f, a = 0) {
+    const cajas = new Map(medidas); quietas();
     if (!f || Math.abs(f - 1) < .01 && Math.abs(a % 360) < .5) { document.querySelectorAll('.ink .sl').forEach(p => p.removeAttribute('transform')); return marco(); }
-    const si = Math.sin(a * Math.PI / 180) * f, co = Math.cos(a * Math.PI / 180) * f, ks = [...new Set(elegidos.map(e => e.k))]; A.recordar(ks.map(k => ['ink:' + k, de(k)]));
+    const si = Math.sin(a * Math.PI / 180) * f, co = Math.cos(a * Math.PI / 180) * f, ks = [...new Set(elegidos.map(e => e.k))]; A.recordar(antesDe(ks));
+    cosas.forEach(id => { const r = cajas.get(id) || A.cosas.nodo(id)?.getBoundingClientRect(); if (r) A.cosas.agrandar(id, ...esquina(r, ax, ay, f, a), f); });
     mover((s, b) => { const z = escala(b), q = b.getBoundingClientRect(), x = (ax - q.left) / z, y = (ay - q.top) / z;
       return { ...suelto(s), w: s.w * f, p: escribir(puntos(s).map(p => [x + (p[0] - x) * co - (p[1] - y) * si, y + (p[0] - x) * si + (p[1] - y) * co, p[2]]), s.e) }; });
     marco();
@@ -214,12 +220,12 @@ const T = (() => {
     if (!e.target.closest('#centro')) return null; return cercano(e.clientY);
   }
   function cercano(cy) {
-    let mejor = null, d = 1e9; document.querySelectorAll('#centro [data-ink]').forEach(x => { const r = x.getBoundingClientRect(), y = Math.max(r.top - cy, cy - r.bottom, 0); if (y <= d) { d = y; mejor = x; } });
+    let mejor = null, d = 1e9; document.querySelectorAll('#centro [data-ink]:not(.mano)').forEach(x => { const r = x.getBoundingClientRect(), y = Math.max(r.top - cy, cy - r.bottom, 0); if (y <= d) { d = y; mejor = x; } });
     return mejor;
   }
   const guardaAntes = k => { if (!gesto.antes.has(k)) gesto.antes.set(k, de(k)); };
   function borrar(e) {
-    const radio = 9;
+    const radio = pref.goma / 2;
     document.querySelectorAll('[data-ink]').forEach(b => {
       const k = b.dataset.ink, ss = de(k); if (pref.solo && !ss.some(s => s.t === pref.solo)) return; if (!ss.length || !b.getBoundingClientRect().width) return;
       const [x, y] = local(b, e), r = radio / escala(b); let cambio = false; const queda = [];
@@ -236,22 +242,83 @@ const T = (() => {
       if (cambio) { const u = pref.borra === 'zona' ? [] : ss.filter(s => s.u && !queda.includes(s)).map(s => s.u); guardaAntes(k); poner(k, queda); if (u.length) hermanos(u).forEach(([j, xs]) => { guardaAntes(j); poner(j, de(j).filter(s => !xs.includes(s))); }); }
     });
   }
+  function borrarHasta(g, e) {             // sin saltos aunque el lápiz vaya rápido
+    const [x, y] = g.p, dx = e.clientX - x, dy = e.clientY - y, n = Math.max(1, Math.min(16, Math.ceil(Math.hypot(dx, dy) / Math.max(3, pref.goma * .4)))); g.p = [e.clientX, e.clientY];
+    for (let i = 1; i <= n; i++) borrar({ clientX: x + dx * i / n, clientY: y + dy * i / n });
+  }
   // ----- grupos: lo agrupado se elige, se mueve y se agranda junto -----
   function conGrupos() {
-    const gs = new Set(elegidosDe().map(s => s.gr).filter(Boolean)); if (!gs.size) return;
+    const gs = new Set(losGr().filter(Boolean)); if (!gs.size) return;
+    A.cosas.delGrupo(gs).forEach(id => { if (!cosas.includes(id)) cosas.push(id); });
     [...tinta].forEach(([k, ss]) => ss.forEach(s => { if (s.gr && gs.has(s.gr) && ve(s) && !elegidos.some(x => x.i === s.i)) elegidos.push({ k, i: s.i }); }));
   }
-  const grupoDe = () => { const gs = new Set(elegidosDe().map(s => s.gr || '')); return gs.size === 1 && !gs.has('') ? [...gs][0] : null; };
+  const losGr = () => [...elegidosDe().map(s => s.gr || ''), ...cosas.map(id => A.store.get(id)?.gr || '')], grupoDe = () => { const gs = new Set(losGr()); return gs.size === 1 && !gs.has('') ? [...gs][0] : null; };
   function agrupar(si) {
-    if (!elegidos.length) return A.avisar('Primero rodeá con el lazo lo que querés agrupar');
-    if (si && elegidos.length < 2) return A.avisar('Para agrupar, rodeá dos o más trazos');
-    A.recordar([...new Set(elegidos.map(e => e.k))].map(k => ['ink:' + k, de(k)]));
-    const g = si ? 'g' + nuevoId() : null; mover(s => { const { gr, ...r } = s; return g ? { ...r, gr: g } : r; });
+    if (!cuantos()) return A.avisar('Primero rodeá con el lazo lo que querés agrupar');
+    if (si && cuantos() < 2) return A.avisar('Para agrupar, rodeá dos o más cosas');
+    A.recordar(antesDe());
+    const g = si ? 'g' + nuevoId() : null; mover(s => { const { gr, ...r } = s; return g ? { ...r, gr: g } : r; }); cosas.forEach(id => { const { gr, ...d } = A.store.get(id) || {}; if (d.t) A.guardar(id, g ? { ...d, gr: g } : d); });
     A.contexto(); A.avisar(si ? 'Agrupado: ahora se elige, se mueve y se agranda junto' : 'Desagrupado');
   }
   const hermanos = us => [...tinta].map(([k, ss]) => [k, ss.filter(s => s.u && us.includes(s.u))]).filter(x => x[1].length);   // las partes de un trazo que pasa de una columna a otra
-  const cajaElegidos = () => { const rs = [...document.querySelectorAll('.ink .sl')].map(p => p.getBoundingClientRect()); return rs.length ? { l: Math.min(...rs.map(r => r.left)) - 14, t: Math.min(...rs.map(r => r.top)) - 14, r: Math.max(...rs.map(r => r.right)) + 14, b: Math.max(...rs.map(r => r.bottom)) + 14 } : null; };
-  const soltar = () => { if (elegidos.length) { elegidos = []; pintarTodo(); A.contexto(); } marco(); };
+  const cajaElegidos = () => { const rs = [...document.querySelectorAll('.ink .sl,.objs>.sl')].map(p => p.getBoundingClientRect()).filter(r => r.width || r.height); return rs.length ? { l: Math.min(...rs.map(r => r.left)) - 14, t: Math.min(...rs.map(r => r.top)) - 14, r: Math.max(...rs.map(r => r.right)) + 14, b: Math.max(...rs.map(r => r.bottom)) + 14 } : null; };
+  const cuantos = () => elegidos.length + cosas.length, antesDe = (ks = [...new Set(elegidos.map(e => e.k))]) => [...ks.map(k => ['ink:' + k, de(k)]), ...cosas.map(id => ['doc:' + id, A.store.get(id)])];
+  const verCosas = () => document.querySelectorAll('.objs>.obj').forEach(n => n.classList.toggle('sl', cosas.includes(n.dataset.id)));
+  const soltar = () => { sinFantasma(); if (cuantos()) { elegidos = []; cosas = []; pintarTodo(); verCosas(); A.contexto(); } marco(); };
+  // ----- llevar cosas de una columna a otra -----
+  // Al pasar conservan sus medidas de hoja, así quedan como si se hubieran hecho ahí. Si no entran a lo ancho, se achican lo justo.
+  const zonaDe = b => (b.closest('.panel') ? 'panel ' : '') + b.closest('main>section').id;
+  const dondeEsta = () => { const s = new Set([...elegidos.map(e => nodo(e.k)), ...cosas.map(id => A.cosas.nodo(id))].filter(Boolean).map(b => b.closest('main>section').id)); return s.size === 1 ? [...s][0] : ''; };
+  function papel(b) {                      // desde dónde y hasta dónde hay hoja, en medidas de ese bloque
+    if (b.classList.contains('pag')) return [0, anchoDe(b)]; const q = b.getBoundingClientRect(), z = escala(b), h = b.closest('#hoja')?.getBoundingClientRect(); return h ? [(h.left - q.left) / z, (h.right - q.left) / z] : [0, q.width / z];
+  }
+  function destino(x, y, zona) {           // el bloque que hay debajo de ese punto
+    const e = document.elementsFromPoint(x, y).find(n => n.closest('main') || n.closest('.ui')), s = e?.closest('main>section'); if (!s) return null;
+    if (e.closest('.panel') && zona === 'panel ' + s.id) return s.querySelector('.glosa'); if (s.id !== 'centro') return s.querySelector('.pag');
+    return e.closest('[data-ink]:not(.mano)') || cercano(y);
+  }
+  function tomar() {                       // lo elegido, con su lugar en la pantalla
+    const c = cajaElegidos(); if (!c) return null; const bs = new Map(), medir1 = b => { if (!bs.has(b)) { const q = b.getBoundingClientRect(); bs.set(b, { l: q.left, t: q.top, z: escala(b) }); } return bs.get(b); };
+    const ss = elegidos.map(e => ({ k: e.k, b: nodo(e.k), s: de(e.k).find(s => s.i === e.i) })).filter(x => x.b && x.s && x.b.getBoundingClientRect().width).map(x => ({ ...x, ...medir1(x.b) }));
+    const os = cosas.map(id => ({ id, n: A.cosas.nodo(id) })).filter(x => x.n).map(({ id, n }) => ({ id, k: n.closest('[data-ink]').dataset.ink, r: n.getBoundingClientRect(), z: escala(n.closest('[data-ink]')) }));
+    const zs = [...ss.map(x => x.z), ...os.map(x => x.z)]; return zs.length ? { c: { l: c.l + 14, t: c.t + 14, r: c.r - 14, b: c.b - 14 }, ss, os, z: zs[0] } : null;
+  }
+  function plan(m, b, x, y, x0, y0) {      // cómo queda en el bloque b si el punto x0,y0 va a parar a x,y
+    const q = b.getBoundingClientRect(), z = escala(b), [a, h] = papel(b), w = (m.c.r - m.c.l) / m.z, f = Math.min(1, (h - a) / (w || 1)), X = Math.max(a, Math.min(h - w * f, (x - q.left) / z + (m.c.l - x0) / m.z * f)), Y = (y - q.top) / z + (m.c.t - y0) / m.z * f;
+    return { b, f, X, Y: b.classList.contains('pag') ? Math.max(0, Y) : Y, l: q.left, t: q.top, z };
+  }
+  function dejar(m, p) {
+    const K = p.b.dataset.ink, u = p.f / m.z, va = (x, y) => [p.X + (x - m.c.l) * u, p.Y + (y - m.c.t) * u], ids = new Set(m.ss.map(x => x.s.i)), ks = [...new Set([...m.ss.map(x => x.k), ...(m.ss.length ? [K] : [])])];
+    elegidos = m.ss.map(x => ({ k: x.k, i: x.s.i })); cosas = m.os.map(x => x.id); A.recordar(antesDe(ks));
+    const nuevos = m.ss.map(x => ({ ...suelto(x.s), w: Math.round(x.s.w * x.z * u * 100) / 100, p: escribir(puntos(x.s).map(q => [...va(x.l + q[0] * x.z, x.t + q[1] * x.z), q[2]]), x.s.e) }));
+    elegidos = nuevos.map(s => ({ k: K, i: s.i })); ks.filter(k => k !== K).forEach(k => poner(k, de(k).filter(s => !ids.has(s.i)))); if (nuevos.length) poner(K, [...de(K).filter(s => !ids.has(s.i)), ...nuevos]);
+    m.os.forEach(o => A.cosas.mudar(o.id, p.b, ...va(o.r.left, o.r.top), o.z * u, papel(p.b)[1])); verCosas();
+  }
+  // Mientras se lleva, lo elegido se dibuja encima de las tres columnas.
+  let sombra = null; const sinFantasma = () => { sombra?.remove(); sombra = null; document.body.classList.remove('llevando'); };
+  function fantasma() {
+    sinFantasma(); const m = A.$('main').getBoundingClientRect(), d = sombra = document.createElement('div'), i = document.createElement('div'), sv = document.createElementNS(NS, 'svg'); d.id = 'fantasma'; d.style.clipPath = `inset(${m.top}px ${Math.max(0, innerWidth - m.right)}px ${Math.max(0, innerHeight - m.bottom)}px ${m.left}px)`;
+    cosas.forEach(id => { const n = A.cosas.nodo(id); if (!n) return; const r = n.getBoundingClientRect(), c = n.cloneNode(true); c.classList.remove('sl', 'on'); c.style.cssText = `left:0;top:0;width:${n.offsetWidth}px;transform-origin:0 0;transform:translate(${r.left}px,${r.top}px) scale(${escala(n.closest('[data-ink]'))})`; i.append(c); });
+    elegidos.map(e => e.k).filter((k, j, xs) => xs.indexOf(k) === j).forEach(k => { const b = nodo(k), q = b?.getBoundingClientRect(); if (!q?.width) return; const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'ink2'); g.setAttribute('transform', `translate(${q.left} ${q.top}) scale(${escala(b)})`); g.append(...[...b.querySelectorAll(':scope>.ink .sl')].map(p => { const c = p.cloneNode(); c.classList.remove('sl'); return c; })); sv.append(g); });
+    i.append(sv); d.append(i); document.body.append(d); document.body.classList.add('llevando');
+  }
+  // zona: de dónde sale. Dentro de su propia columna cada cosa sigue unida a lo suyo; en otra, pasa a ser de esa hoja.
+  function llevar(g, x, y, siempre) {
+    if (!sombra) { g.m = tomar(); if (!g.m) return; g.zona ||= zonaDe(g.b); fantasma(); }
+    const b = destino(x, y, g.zona), p = g.plan = g.m && b && (siempre || zonaDe(b) !== g.zona) ? plan(g.m, b, x, y, g.x, g.y) : null, { l, t } = g.m.c;
+    sombra.firstChild.style.transform = p ? `translate(${p.l + p.X * p.z}px,${p.t + p.Y * p.z}px) scale(${p.f * p.z / g.m.z}) translate(${-l}px,${-t}px)` : `translate(${x - g.x}px,${y - g.y}px)`;
+  }
+  // Una sola cosa, desde su ✥
+  function llevarCosa(id, b, x, y) {
+    const g = { b, x, y }; return { mueve: (X, Y) => { if (!sombra) { elegidos = []; cosas = [id]; verCosas(); } llevar(g, X, Y, true); }, deja: () => { const { m, plan: p } = g; sinFantasma(); if (m && p) dejar(m, p); cosas = []; verCosas(); return !!(m && p); }, corta: () => { sinFantasma(); cosas = []; verCosas(); } };
+  }
+  function columna(c) { if (!A.$('#' + c).clientHeight || cerradas().includes(c)) { A.$(`#tabs [data-t=${c}]`).click(); ajustar(); } return c; }   // si estaba minimizada o en otra pestaña, se abre
+  function pasarA(c) {
+    const m = tomar(); if (!m) return; columna(c); const r = A.$('main').getBoundingClientRect(), y = Math.max(r.top + (varias() ? 10 : 110), Math.min(r.bottom - 60, m.c.t)), b = c === 'centro' ? cercano(y) : A.$(`#${c} .pag`), q = b.getBoundingClientRect(), z = escala(b);
+    if (herr === 'lazo') { sinFantasma(); dejar(m, plan(m, b, q.left + (papel(b)[0] + 8) * z, y, m.c.l, m.c.t)); marco(); A.contexto(); A.avisar('Pasado. Sigue elegido: arrastralo adonde quieras.'); }
+    else { dejar(m, plan(m, b, q.left + (papel(b)[0] + 8) * z, y, m.c.l, m.c.t)); const id = cosas[0]; cosas = []; verCosas(); A.cosas.senalar(id); A.avisar('Pasado. Con ✥ lo movés adonde quieras.'); }
+  }
+  const pasarCosa = (id, c) => { elegidos = []; cosas = [id]; verCosas(); pasarA(c); };
   function mover(fn) {                     // cambia los trazos elegidos con el lazo
     const ks = [...new Set(elegidos.map(e => e.k))];
     ks.forEach(k => { const b = nodo(k); if (b) poner(k, de(k).map(s => elegidos.some(e => e.i === s.i) ? fn(s, b) : s).filter(Boolean)); });
@@ -267,12 +334,12 @@ const T = (() => {
     if (h === 'espacio' && !b.classList.contains('pag')) return A.avisar('El espacio se agrega en tus hojas');
     gesto = { id: e.pointerId, h, b, k: b.dataset.ink, antes: new Map() }; hizo = true;
     try { e.target.closest('main').setPointerCapture(e.pointerId); } catch {}
-    if (h === 'borra') return borrar(e);
+    if (h === 'borra') { gesto.p = [e.clientX, e.clientY]; return borrar(e); }
     if (h === 'lazo') {
       const c = cajaElegidos(), gira = enGira(e), asa = enAsa(e);
       if (gira) { const ax = (gira.l + gira.r) / 2, ay = (gira.t + gira.b) / 2; Object.assign(gesto, { h: 'girar', ax, ay, a0: Math.atan2(e.clientY - ay, e.clientX - ax), a: 0 }); marco(true); return; }
       if (asa) { const ax = asa.l + 14, ay = asa.t + 14; Object.assign(gesto, { h: 'escala', ax, ay, d0: Math.hypot(e.clientX - ax, e.clientY - ay) || 1, f: 1 }); marco(true); return; }
-      if (c && e.clientX > c.l && e.clientX < c.r && e.clientY > c.t && e.clientY < c.b) { gesto.h = 'mover'; gesto.x = e.clientX; gesto.y = e.clientY; elegidos.forEach(x => guardaAntes(x.k)); }
+      if (c && e.clientX > c.l && e.clientX < c.r && e.clientY > c.t && e.clientY < c.b) { gesto.h = 'mover'; gesto.x = e.clientX; gesto.y = e.clientY; const s = dondeEsta(); if (s && s !== b.closest('main>section').id) gesto.b = nodo(elegidos[0]?.k) || A.cosas.nodo(cosas[0]); }
       else { soltar(); gesto.ps = [[e.clientX, e.clientY]]; }
       return;
     }
@@ -344,12 +411,12 @@ const T = (() => {
   function mueve(e) {
     if (!gesto || e.pointerId !== gesto.id) return;
     const g = gesto;
-    if (g.h === 'borra') return borrar(e);
+    if (g.h === 'borra') return borrarHasta(g, e);
     if (g.h === 'laser') { g.ps.push([e.clientX, e.clientY]); return g.el.setAttribute('d', linea(g.ps)); }
     if (g.h === 'espacio') { g.n = Math.round((e.clientY - g.y) / escala(g.b) / 26); return guia(e.clientY); }
     if (g.h === 'escala') { g.f = tope(Math.hypot(e.clientX - g.ax, e.clientY - g.ay) / g.d0); return verEscala(g.ax, g.ay, g.f); }
     if (g.h === 'girar') { g.a = recto((Math.atan2(e.clientY - g.ay, e.clientX - g.ax) - g.a0) * 180 / Math.PI); return verEscala(g.ax, g.ay, 1, g.a); }
-    if (g.h === 'mover') { marco(true); const dx = e.clientX - g.x, dy = e.clientY - g.y; g.dx = dx; g.dy = dy; document.querySelectorAll('.ink .sl').forEach(p => { const s = escala(p.closest('[data-ink]')); p.setAttribute('transform', `translate(${dx / s} ${dy / s})`); }); return; }
+    if (g.h === 'mover') { g.dx = e.clientX - g.x; g.dy = e.clientY - g.y; if (!sombra && Math.hypot(g.dx, g.dy) < 3) return; marco(true); return llevar(g, e.clientX, e.clientY); }
     const evs = e.getCoalescedEvents?.() || []; (evs.length ? evs : [e]).forEach(x => {
       const p = g.h === 'lazo' ? [x.clientX, x.clientY] : enBloque(g, x), z = g.ps.at(-1);
       if (Math.hypot(p[0] - z[0], p[1] - z[1]) > (g.h === 'lazo' ? .8 : .3)) g.ps.push(p);
@@ -363,17 +430,18 @@ const T = (() => {
     if (g.h === 'laser') { document.querySelector('#lazo').append(g.el); g.el.classList.add('ido'); return setTimeout(() => g.el.remove(), 1700); }
     if (g.h === 'espacio') { guia(); if (g.n) A.espacio(g.b, g.k, g.y0, g.n, g.y); return; }
     if (g.h === 'lazo') {
-      document.querySelector('#lazo path').removeAttribute('d'); if (g.ps.length < 4) return;
+      document.querySelector('#lazo path').removeAttribute('d'); if (g.ps.length < 4) { const id = A.cosas.en(...g.ps[0]); if (!id) return; cosas = [id]; conGrupos(); pintarTodo(); verCosas(); marco(); return A.contexto(); }   // un toque elige el texto o la imagen de ahí
       const dentro = (x, y) => { let d = false; for (let i = 0, j = g.ps.length - 1; i < g.ps.length; j = i++) { const [a, b] = g.ps[i], [c, h] = g.ps[j]; if ((b > y) !== (h > y) && x < (c - a) * (y - b) / (h - b) + a) d = !d; } return d; };
       document.querySelectorAll('[data-ink]').forEach(b => { const r = b.getBoundingClientRect(), s = escala(b), k = b.dataset.ink; if (r.width) de(k).filter(ve).forEach(t => { const ps = puntos(t); if (ps.filter(p => dentro(r.left + p[0] * s, r.top + p[1] * s)).length > ps.length / 2) elegidos.push({ k, i: t.i }); }); });
       const us = elegidos.map(x => de(x.k).find(s => s.i === x.i)?.u).filter(Boolean); hermanos(us).forEach(([k, xs]) => xs.forEach(s => { if (!elegidos.some(x => x.i === s.i)) elegidos.push({ k, i: s.i }); }));
-      conGrupos();
-      pintarTodo(); if (!elegidos.length) return A.avisar('No hay nada escrito a mano ahí adentro');
+      cosas = A.cosas.dentro(dentro); conGrupos(); elegidos = elegidos.filter(x => !cosas.includes(x.k));   // lo de adentro de un dibujo va con su dibujo
+      pintarTodo(); verCosas(); marco(); if (!cuantos()) return A.avisar('No hay nada tuyo ahí adentro');
       A.contexto(); if (pendiente) { const f = pendiente; pendiente = null; f(); } return;
     }
     if (g.h === 'escala') return escalar(g.ax, g.ay, g.f);
     if (g.h === 'girar') return escalar(g.ax, g.ay, 1, g.a);
-    if (g.h === 'mover') { if (!g.dx && !g.dy) return marco(); mover((s, b) => { const z = escala(b); return { ...suelto(s), p: escribir(puntos(s).map(p => [p[0] + g.dx / z, p[1] + g.dy / z, p[2]]), s.e) }; }); marco(); }
+    if (g.h === 'mover') { const m = g.m, p = g.plan, fue = !!sombra; sinFantasma(); if (!fue) return marco(); if (p) { dejar(m, p); return marco(); }
+      A.recordar(antesDe()); cosas.forEach(id => A.cosas.correr(id, g.dx, g.dy)); verCosas(); mover((s, b) => { const z = escala(b); return { ...suelto(s), p: escribir(puntos(s).map(p => [p[0] + g.dx / z, p[1] + g.dy / z, p[2]]), s.e) }; }); return marco(); }
     else if (g.s) {
       const largo = Math.hypot(g.ps[0][0] - g.ps.at(-1)[0], g.ps[0][1] - g.ps.at(-1)[1]);
       if (g.s.t === 't') {
@@ -434,7 +502,7 @@ const T = (() => {
   }
   const guardarPref = () => A.local('pref', pref);
   function herramienta(h) {
-    herr = h; pendiente = null; document.body.dataset.h = h; soltar(); A.soltar(); A.pintarUni0(); mostrar();
+    herr = h; A.$('#goma').hidden = true; pendiente = null; document.body.dataset.h = h; soltar(); A.soltar(); A.pintarUni0(); mostrar();
   }
   function mostrar() {
     A.$$('[data-h]', A.$('.f2')).forEach(b => b.setAttribute('aria-pressed', b.dataset.h === herr));
@@ -458,7 +526,7 @@ const T = (() => {
     else if (op === 'desagrupar') agrupar(false);
     else if (op === 'ender') conLazo(enderezar, 'Rodeá lo que querés enderezar');
     else if (op === 'atexto') conLazo(() => { const g = grupos(elegidos); soltar(); g.forEach(([k, ss]) => A.aTexto(k, ss)); }, 'Rodeá lo que querés pasar a texto');
-    else if (op === 'quitarsel') { if (!elegidos.length) A.avisar('Primero rodeá lo que escribiste'); else { A.recordar([...new Set(elegidos.map(e => e.k))].map(x => ['ink:' + x, de(x)])); mover(() => null); elegidos = []; } }
+    else if (op === 'quitarsel') { if (!cuantos()) A.avisar('Primero rodeá lo que escribiste'); else { A.recordar(antesDe()); const ids = cosas; cosas = []; mover(() => null); elegidos = []; ids.forEach(A.cosas.sacar); marco(); A.contexto(); } }
     else if (op === 'todo') { const ks = [...tinta.keys()].filter(x => x.startsWith(A.lectio + '_') && de(x).length); if (!ks.length) A.avisar('No hay nada escrito a mano'); else { A.recordar(ks.map(x => ['ink:' + x, de(x)])); ks.forEach(x => poner(x, [])); B.cerrar(); A.avisar('Borrado. Podés deshacerlo con la flecha.'); } }
     else return false;
     return true;
@@ -489,8 +557,8 @@ const T = (() => {
     const sep = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const angulo = t => Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX) * 180 / Math.PI;
     let pe = null;
-    m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || herr !== 'lazo' || !elegidos.length) return;
-      if (gesto) { document.querySelectorAll('.ink .sl').forEach(p => p.removeAttribute('transform')); gesto = null; }   // el primer dedo había empezado a mover
+    m.addEventListener('touchstart', e => { if (e.touches.length !== 2 || herr !== 'lazo' || !cuantos()) return;
+      if (gesto) { document.querySelectorAll('.ink .sl').forEach(p => p.removeAttribute('transform')); quietas(); sinFantasma(); gesto = null; }   // el primer dedo había empezado a mover
       const c = cajaElegidos(); pe = { d: sep(e.touches), g: angulo(e.touches), a: 0, ax: (c.l + c.r) / 2, ay: (c.t + c.b) / 2, f: 1 }; marco(true); hizo = true; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, op);
     m.addEventListener('touchmove', e => { if (!pe || e.touches.length !== 2) return; e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); pe.f = tope(sep(e.touches) / pe.d); let a = angulo(e.touches) - pe.g; a = ((a + 540) % 360 + 360) % 360 - 180; if (Math.abs(a) > 10) pe.gira = true;   /* hasta 10 grados es el temblor de los dedos */ pe.a = pe.gira ? recto(a) : 0; verEscala(pe.ax, pe.ay, pe.f, pe.a); }, op);
     ['touchend', 'touchcancel'].forEach(t => m.addEventListener(t, e => { if (!pe || e.touches.length >= 2) return; const x = pe; pe = null; escalar(x.ax, x.ay, x.f, x.a); setTimeout(() => { hizo = false; }, 300); }));
@@ -499,20 +567,21 @@ const T = (() => {
     ['touchend', 'touchcancel'].forEach(t => m.addEventListener(t, e => { if (pz && e.touches.length < 2) { pz = null; guardarPref(); } }));
     z.lastChild.onclick = () => { const r = m.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; pref.tamD = tamDe('der'); if (cual) poneTam(1, y, x, 'der'); else poneTam(1, y, x, 'centro'); guardarPref(); };
     m.addEventListener('pointerdown', e => { if (!gota) return; const f = gota; gota = null; e.stopPropagation(); e.preventDefault(); hizo = true; setTimeout(() => { hizo = false; }, 500); f(colorEn(e)); }, true);
-    m.addEventListener('pointerdown', abajo); m.addEventListener('pointermove', mueve); m.addEventListener('pointerup', arriba); m.addEventListener('pointercancel', arriba);
+    const go = a.$('#goma'), verGoma = e => { const si = (herr === 'borra' || gesto?.h === 'borra') && !(e.pointerType === 'touch' && !gesto) && e.type !== 'pointerleave' && e.type !== 'pointercancel'; go.hidden = !si; if (si) go.style.cssText = `left:${e.clientX}px;top:${e.clientY}px;width:${pref.goma}px;height:${pref.goma}px`; };   // el tamaño del borrador, debajo del lápiz
+    m.addEventListener('pointerdown', abajo); m.addEventListener('pointermove', mueve); m.addEventListener('pointerup', arriba); m.addEventListener('pointercancel', arriba); ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerleave'].forEach(t => m.addEventListener(t, verGoma, { passive: true }));
     ['touchstart', 'touchmove'].forEach(t => m.addEventListener(t, e => { if (gesto && e.cancelable) e.preventDefault(); }, op));   // el lápiz escribe, el dedo desplaza
     m.addEventListener('click', e => { if (hizo) { e.stopPropagation(); e.preventDefault(); hizo = false; } }, true);
     m.addEventListener('click', e => { if (e.target.classList.contains('cin')) { e.stopPropagation(); destapar(e.target.dataset.i); } }, true);
     m.addEventListener('contextmenu', e => { if (herr !== 'texto' && herr !== 'leer') e.preventDefault(); });
     m.addEventListener('dragstart', e => { if (herr !== 'texto' && herr !== 'leer') e.preventDefault(); });
     addEventListener('pagehide', vaciar); document.addEventListener('visibilitychange', () => { if (document.hidden) vaciar(); });
-    ['#der', '#ventana'].forEach(s => a.$(s)?.addEventListener('scroll', () => elegidos.length && marco(), { passive: true })); m.addEventListener('scroll', () => elegidos.length && marco(), { passive: true }); addEventListener('resize', () => marco());
+    ['#der', '#ventana'].forEach(s => a.$(s)?.addEventListener('scroll', () => cuantos() && marco(), { passive: true })); m.addEventListener('scroll', () => cuantos() && marco(), { passive: true }); addEventListener('resize', () => marco());
     const ro = new ResizeObserver(ajustar); ['#centro', '#izq', '#der'].forEach(i => ro.observe(a.$(i))); ajustar(); mostrar();
   }
   // Lo que queda por debajo de una altura baja o sube junto.
   const correr = (k, y, dy) => poner(k, de(k).map(s => { const ps = puntos(s); return ve(s) && Math.min(...ps.map(p => p[1])) >= y - 3 ? { ...suelto(s), p: escribir(ps.map(p => [p[0], p[1] + dy, p[2]]), s.e) } : s; }));
   const quitar = (k, ss) => poner(k, de(k).filter(s => !ss.some(x => x.i === s.i)));
   return { columnas, ajustar, zVentana: () => zVers(A.$('#izq')), renglon, glosa, pulir, pref: () => pref, cambiar: x => { Object.assign(pref, x); guardarPref(); mostrar(); }, herr: () => herr, lapiz, paleta, elegidos: () => elegidos, escala, anchoDe, caja, foto, quitar, correr, vaciar, crecer, nuevoId,
-    grupoDe, enGrupo: () => elegidosDe().some(s => s.gr),
+    grupoDe, enGrupo: () => losGr().some(Boolean), cuantos, dondeEsta, pasarA, pasarCosa, columna, llevarCosa, papel, cercano,
     lectio: id => { A.lectio = id; A.$$('[data-bloque]').forEach(b => bloque(b, id + '_' + b.dataset.bloque)); P.vaciar(); }, nuevoTrazo, trazar, escribir, gotero, elegidosDe, estilar, iniciar, bloque, pintarTodo, medir, cargar, de, poner, soltar, accion, herramienta, puntos, ve, partes: u => hermanos([u]) };
 })();

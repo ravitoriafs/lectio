@@ -57,7 +57,7 @@ const unir = rs => rs.filter(r => r.t).reduce((a, r) => { const z = a.at(-1); z 
 const texto = rs => rs.map(r => r.t).join('');
 const tramos = rs => rs.map(r => {
     const s = el('span', { textContent: r.t });
-    if (r.u) s.dataset.u = 1; ['b', 'i', 's'].forEach(k => { if (r[k]) s.dataset[k] = 1; }); if (r.h) s.dataset.h = r.h; if (COLORES.includes(r.c)) s.dataset.c = r.c; else if (HEX.test(r.c)) { s.dataset.c = r.c; s.style.color = r.c; }
+    if (r.u) s.dataset.u = 1; ['b', 'i', 's'].forEach(k => { if (r[k]) s.dataset[k] = 1; }); if (r.h) { s.dataset.h = r.h; if (HEX.test(r.h)) s.style.setProperty('--h', r.h); } if (COLORES.includes(r.c)) s.dataset.c = r.c; else if (HEX.test(r.c)) { s.dataset.c = r.c; s.style.color = r.c; }
     if (r.f) s.dataset.f = r.f; if (r.p > 5 && r.p < 100) { s.dataset.p = r.p; s.style.fontSize = r.p + 'px'; if (r.p > 20) s.style.lineHeight = 1.35; } if ([1, 3, 4].includes(r.z)) s.dataset.z = r.z;
     if (r.o) { s.dataset.o = r.o; s.title = 'Decía: ' + r.o; }
     return s;
@@ -145,8 +145,8 @@ document.addEventListener('selectionchange', () => {
 });
 // Botones que solo tienen sentido con algo elegido
 function mostrarQue() {
-  const enLazo = T.elegidos().length, h = document.body.dataset.h, lect = rango?.some(p => orig[p.k]), xs = enLazo ? [...(T.grupoDe() ? [['desagrupar', 'Desagrupar']] : enLazo > 1 ? [['agrupar', 'Agrupar'], ...(T.enGrupo() ? [['desagrupar', 'Desagrupar']] : [])] : T.enGrupo() ? [['desagrupar', 'Desagrupar']] : []), ['atexto', 'Pasar a texto'], ['ender', 'Enderezar'], ['quitarsel', 'Borrar lo elegido']]
-    : h !== 'texto' ? [] : lect ? [['cambiar', 'Cambiar palabra'], ...($('#izq').clientHeight || rueda($('#izq')) !== $('#izq') ? [] : [['griego', 'Griego y latín']]), ['no', 'Quitar formato']] : rango ? [['no', 'Quitar formato']] : [];
+  const enLazo = T.cuantos(), trazos = T.elegidos().length, h = document.body.dataset.h, lect = rango?.some(p => orig[p.k]), xs = enLazo ? [...(T.grupoDe() ? [['desagrupar', 'Desagrupar']] : enLazo > 1 ? [['agrupar', 'Agrupar'], ...(T.enGrupo() ? [['desagrupar', 'Desagrupar']] : [])] : T.enGrupo() ? [['desagrupar', 'Desagrupar']] : []), ['pasar', 'Pasar a otra columna'], ...(trazos ? [['atexto', 'Pasar a texto'], ['ender', 'Enderezar']] : []), ['quitarsel', 'Borrar lo elegido']]
+    : h !== 'texto' ? [] : lect ? [['cambiar', 'Cambiar palabra'], ['pasar', 'Copiar a mis hojas'], ...($('#izq').clientHeight || rueda($('#izq')) !== $('#izq') ? [] : [['griego', 'Griego y latín']]), ['no', 'Quitar formato']] : rango ? [['pasar', 'Pasar a otra columna'], ['no', 'Quitar formato']] : [];
   const c = $('#ctx'); c.hidden = !xs.length || !$('#cambio').hidden; c.replaceChildren(...xs.map(([o, t]) => { const b = el('button', { textContent: t }); b.dataset.op = o; return b; }));
   document.documentElement.style.setProperty('--pie', (h === 'texto' && !document.body.classList.contains('arriba') ? $('#abajo').offsetHeight : 0) + 10 + 'px');
   if (h === 'texto') estadoTexto();
@@ -162,7 +162,7 @@ function estadoTexto() {
   const r = estiloAhora() || { base: 17 };
   ['b', 'i', 'u', 's'].forEach(o => $(`#abajo [data-op=${o}]`).setAttribute('aria-pressed', !!r[o]));
   $('#ntam').textContent = r.p || Math.round(r.base * ({ 1: .82, 3: 1.25, 4: 1.55 }[r.z] || 1));
-  $('#rcolor').style.stroke = r.c ? B.valor(r.c) : ''; $('#rfondo').style.stroke = r.h ? (r.h === 1 ? 'var(--marca)' : { verde: '#7ccf8c', celeste: '#83bff5', rosa: '#f59ab4', gris: '#a8a198' }[r.h]) : '';
+  $('#rcolor').style.stroke = r.c ? B.valor(r.c) : ''; $('#rfondo').style.stroke = r.h ? (r.h === 1 ? 'var(--marca)' : { verde: '#7ccf8c', celeste: '#83bff5', rosa: '#f59ab4', gris: '#a8a198' }[r.h] || r.h) : '';
 }
 // Lo elegido en una lectura se busca en griego. Si ella cambió palabras, 'o' dice qué había en ese lugar.
 let relojPal;
@@ -271,7 +271,9 @@ function mia(d) {
     e.addEventListener('paste', ev => { ev.preventDefault(); document.execCommand('insertText', false, ev.clipboardData.getData('text/plain')); }); return e; };
   const x = el('button', { className: 'x', textContent: '×' }); x.setAttribute('aria-label', 'Borrar');
   x.onclick = () => { if (relojes[d.id]) guardarEd(d.id); const v = store.get(d.id); clearTimeout(esperan.get(d.id)); esperan.delete(d.id); guardar(d.id, null); pintarLados(); avisar('Borrado', () => { guardar(d.id, v); pintarLados(); }); };
-  const c = d.titulo !== undefined ? el('div', { className: 'card mia' }, el('div', {}, campo('titulo', 'tit', 'Cita'), x), campo('texto', 'cue', 'Texto')) : el('div', { className: 'card mia' }, el('div', {}, campo('texto', 'cue solo', 'Nota'), x));
+  const pasa = el('button', { className: 'pasa', textContent: '⇄', title: 'Pasar a la otra columna' }); pasa.setAttribute('aria-label', 'Pasar a la otra columna');
+  pasa.onclick = () => { bajar(d.id); if (relojes[d.id]) guardarEd(d.id); const v = store.get(d.id); if (!v) return; const l = v.lado === 'i' ? 'd' : 'i'; recordar([['doc:' + d.id, v]]); guardar(d.id, { ...v, lado: l }); pintarLados(); avisar(l === 'd' ? 'Pasado a la columna derecha' : ancha.matches ? 'Pasado a la ventana de las referencias' : 'Pasado a Pasajes'); };
+  const c = d.titulo !== undefined ? el('div', { className: 'card mia' }, el('div', {}, campo('titulo', 'tit', 'Cita'), pasa, x), campo('texto', 'cue', 'Texto')) : el('div', { className: 'card mia' }, el('div', {}, campo('texto', 'cue solo', 'Nota'), pasa, x));
   c.dataset.id = d.id; return c;
 }
 function pintarMas() {
@@ -420,6 +422,25 @@ function solo(si) {
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) solo(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && B.pop.hidden && document.body.classList.contains('solo')) solo(false); });
+// ----- pasar algo a otra columna, sin arrastrar -----
+let quePasa = null;
+const COLUMNAS = [['izq', 'Izquierda'], ['centro', 'Lecturas'], ['der', 'Derecha']];
+function ofrecerColumnas(b, esta, hacer) {
+  const texto_ = !hacer && !T.cuantos(); quePasa = hacer || (texto_ ? pasarTexto : T.pasarA); esta ??= texto_ ? '' : T.dondeEsta();
+  if (texto_ && rango?.every(p => libre(p.k))) esta = host(rango[0].k).closest('main>section').id;
+  B.abrir(b, '<p>¿A qué columna?</p>' + COLUMNAS.filter(c => c[0] !== esta).map(([k, t]) => B.fila(`data-op="pasara" data-k="${k}"`, '', t)).join(''));
+}
+// Lo elegido en una hoja suya se muda; lo elegido en las lecturas se copia. Llega con sus colores, como un texto suelto que se puede mover.
+function pasarTexto(col) {
+  const ps = rango; if (!ps?.length) return avisar('Primero elegí una palabra o una frase');
+  const una = ps.length === 1 && /^obj-/.test(ps[0].k) && ps[0].k; if (una && ps[0].t === texto(foto(una))) { if (relojes[una]) guardarEd(una); soltar(); return T.pasarCosa(una, col); }
+  const q = getSelection().rangeCount && getSelection().getRangeAt(0).getBoundingClientRect(), alto = q?.height ? q.top : null, antes = [], rs = [];
+  ps.forEach((p, i) => { if (i) rs.push({ t: '\n' }); rs.push(...cortar(foto(p.k), p.a, p.b)[1].map(({ o, ...r }) => r)); });
+  const mias = ps.filter(p => libre(p.k)); mias.forEach(p => antes.push([p.k, foto(p.k)]));
+  mias.forEach(p => { const [a, , z] = cortar(foto(p.k), p.a, p.b); ponRuns(p.k, [...a, ...z]); });
+  soltar(); const id = O.ponerTexto(unir(rs), T.columna(col), alto); recordar([...antes, ['doc:' + id, null]]);
+  avisar(mias.length ? 'Pasado. Con ✥ lo movés adonde quieras.' : 'Copiado a tu hoja. Con ✥ lo movés adonde quieras.');
+}
 // ----- qué hace cada botón -----
 const cambios = { c: v => ({ c: v }), h: v => ({ h: v === '1' ? 1 : v }), f: v => ({ f: v }), p: v => ({ p: +v, z: 0 }) };
 function ejecutar(op, k, b) {
@@ -432,8 +453,10 @@ function ejecutar(op, k, b) {
   if (op === 'undo') return volverA(undo, redo);
   if (op === 'redo') return volverA(redo, undo);
   if (op === 'ci' && document.body.dataset.h === 'texto' && rango) op = 'c';
-  else if (op === 'ci' && b.getAttribute('aria-pressed') === 'true') return B.abrir(b, '<p>Cambiar este color</p>' + B.muestras('pal', k).replaceAll('data-op="pal"', `data-op="pal" data-n="${b.dataset.n}"`).replace('data-op-color="pal"', `data-op-color="pal" data-n="${b.dataset.n}"`));
+  else if (op === 'ci' && b.getAttribute('aria-pressed') === 'true') return B.abrir(b, '<p>Cambiar este color</p>' + P.todos('pal', k).replaceAll('data-op="pal"', `data-op="pal" data-n="${b.dataset.n}"`).replace('data-op-color="pal"', `data-op-color="pal" data-n="${b.dataset.n}"`));
   if (op === 'pal') { const q = T.pref(), cual = T.herr() === 'marca' ? 'marca' : 'pluma', pal = [...q.pal[cual]]; pal[b.dataset.n] = k; T.cambiar({ pal: { ...q.pal, [cual]: pal }, [T.lapiz()]: { ...q[T.lapiz()], c: k } }); return B.cerrar(); }
+  if (op === 'pasar') return ofrecerColumnas(b);
+  if (op === 'pasara') { const f = quePasa; B.cerrar(); return f?.(k); }
   if (P.accion(op, k)) return;
   if (O.accion(op, k)) return;
   if (T.accion(op, k)) return;
@@ -460,9 +483,10 @@ function ventana(m, b) {
     mas: () => B.MENU.map(x => x ? B.fila(`data-op="pon" data-k="${x[0]}"`, x[1], x[2]) : '<hr>').join(''),
     ir: () => L.lecturas.filter(l => !l.nota).map(l => B.fila(`data-op="ir" data-k="${l.id}"`, 'libro', l.nombre)).join('') + B.fila('data-op="ir" data-k="hablan"', 'pluma', '¿De qué me hablan estas lecturas?') + '<hr>' + B.fila('data-m="lectios"', 'paginas', 'Lectios anteriores'),
     lectios: () => indice(),
-    audios: () => O.audios(), grosor: () => grosor,
+    audios: () => O.audios(), grosor: () => T.herr() === 'borra' ? P.tamGoma() : grosor,
     conf: () => P.configurar(),
-    color: () => B.muestras('c', e.c) + B.fila('data-op="c" data-k=""', '', 'Color normal', !e.c), fondo: () => B.FONDOS.map(([k, t]) => B.fila(`data-op="h" data-k="${k}"`, '', `<span data-h="${k}">${t}</span>`, String(e.h || '') === k)).join('') + B.fila('data-op="h" data-k=""', '', 'Sin fondo', !e.h),
+    color: () => B.letras(e.c), fondo: () => B.fondos(e.h),
+    colores: () => T.herr() === 'texto' ? '<p>Fondo del texto</p>' + B.fondos(e.h) + '<p>Color de la letra</p>' + B.letras(e.c) : P.todos('pinta', w.c),
     fuente: () => B.FUENTES.map(([k, t]) => B.fila(`data-op="f" data-k="${k}"`, '', k ? `<span data-f="${k}">${t}</span>` : t, (e.f || '') === k)).join(''), tam: () => B.TAMS.map(n => B.fila(`data-op="p" data-k="${n}"`, '', n, +$('#ntam').textContent === n)).join(''),
     al: () => [['', 'al', 'Izquierda'], ['center', 'alc', 'Centro'], ['right', 'ald', 'Derecha']].map(([k, i, t]) => B.fila(`data-op="al" data-k="${k}"`, i, t)).join('') + '<p>Vale para toda la hoja o la nota.</p>',
     laser: () => '<p>Señalá lo que quieras: el trazo se borra solo y no queda guardado.</p>' + B.muestras('ci', w.c) + grosor + dedo, facil: () => '<p>Escribí grande en el cuadro de abajo y queda chico en tu hoja. Tocá la hoja para elegir dónde.</p>', forma: () => '<p>Dibujá una línea, un círculo, un triángulo o un rectángulo y se acomoda solo.</p>' + grosor + dedo, lazo: () => dedo, cinta: () => '<p>Tapá un texto con la cinta. Con un toque se ve lo de abajo; con otro se vuelve a tapar.</p>' + B.muestras('pintacinta', w.c) + grosor + dedo, espacio: () => '<p>En una hoja del costado, arrastrá hacia abajo para abrir lugar o hacia arriba para sacar renglones vacíos.</p>' + dedo,
@@ -569,13 +593,13 @@ let ultima; try { ultima = localStorage.getItem(ULTIMA); } catch {}
 cargarLectio(LECTIOS.find(l => l.id === ultima) || LECTIOS.find(l => l.cuando >= hoy()) || LECTIOS.at(-1));
 const G = Griego({ $, el, avisar, guardarCita, arriba: subirPaneles, enPanel, cambio: () => { if (!$('#palabra').firstChild) pintada(); $('#refs').classList.toggle('sigue', !!$('#palabra').firstChild); } });
 let S = null;    // lo de la hoja izquierda acompaña a su texto, ver sigue.js
-const O = Objetos({ cambio: () => S?.pedir(), oculto: k => !!S?.oculto(k), $, $$, el, store, guardar, recordar, avisar, zona, ver, L, T, vivos, foto, volcar: () => { vaciarEds(); T.vaciar(); }, listo: () => listo, col: () => colAudio, relojes, guardarEd, fijar: k => fijarAncho(k) });
+const O = Objetos({ cambio: () => S?.pedir(), oculto: k => !!S?.oculto(k), $, $$, el, store, guardar, recordar, avisar, zona, ver, L, T, vivos, foto, volcar: () => { vaciarEds(); T.vaciar(); }, ofrecer: ofrecerColumnas, listo: () => listo, col: () => colAudio, relojes, guardarEd, fijar: k => fijarAncho(k) });
 S = Sigue({ $, $$, L, T, O, store, guardar, abiertas, lectDe: () => lectDe, listo: () => listo, pintarCentro });
 const abrirBio = () => { if (L.bio && ['texto', 'leer'].includes(T.herr())) G.notita($('#bio'), L.bio.titulo, ...L.bio.d.map(t => el('p', { className: 'bio', textContent: t })), el('small', {}, 'Resumen hecho por Claude a partir de la Escritura y de: ', el('a', { href: L.bio.fuente[1], target: '_blank', rel: 'noopener', textContent: L.bio.fuente[0] }))); };
 $('#bio').onclick = $('#tit').onclick = abrirBio;
 $('#icono').onclick = () => { const [f, t, d, u] = L.icono; G.notita($('#icono'), t, el('img', { src: f, alt: t }), el('small', {}, d + ' ', el('a', { href: u, target: '_blank', rel: 'noopener', textContent: 'Wikimedia Commons' }))); };
 P.iniciar({ avisar, recordar, listo: () => listo }, O);
-T.iniciar({ oculto: k => !!S?.oculto(k), alPintar: (k, b) => { O.pintar(k, b); P.alPintar(k); if (/_pi$/.test(k)) S?.pedir(); }, fondo: O.fondo, texto: anchoTexto, fijar: fijarAncho, ancho: k => Math.max(0, ...O.de(k).map(d => d.x + d.w)), ultimo: O.ultimo, aTexto: O.aTexto, espacio, editables, contexto: mostrarQue, $, $$, store, guardar, local, recordar, avisar, soltar, listo: () => listo, lectio: L.id });
+T.iniciar({ oculto: k => !!S?.oculto(k), alPintar: (k, b) => { O.pintar(k, b); P.alPintar(k); if (/_pi$/.test(k)) S?.pedir(); }, cosas: O, fondo: O.fondo, texto: anchoTexto, fijar: fijarAncho, ancho: k => Math.max(0, ...O.de(k).map(d => d.x + d.w)), ultimo: O.ultimo, aTexto: O.aTexto, espacio, editables, contexto: mostrarQue, $, $$, store, guardar, local, recordar, avisar, soltar, listo: () => listo, lectio: L.id });
 C = Columnas({ $, T });
 ancha.addEventListener?.('change', () => pintarLados());
 pintar(); pintarUni(); cargar();

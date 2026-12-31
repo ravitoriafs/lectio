@@ -8,6 +8,9 @@ const P = (() => {
   PUNTAS.marca[0][2].c = '#e87a90';
   const LINEAS = [['', 'Línea llena', '<path d="M5 6h50"/>'], ['f', 'Línea que se afina', '<path d="M5 3.500Q30 4 56 6 30 8 5 8.500a2.500 2.500 0 0 1 0-5z" style="fill:currentColor;stroke:none"/>'], ['r', 'Rayas', '<path d="M6 6h17M37 6h17"/>'], ['p', 'Puntos', '<path d="M5 6h51" stroke-dasharray=".01 7.200"/>']];
   const PALETAS = [['negro', 'rojo', 'naranja', 'amarillo', 'verde', 'azul', 'violeta'], ['#d41414', '#ff96fa', '#ffbe32', '#b9c8ff', '#964100', '#87dc5a', '#4a4a4a'], ['#d8504c', '#ffdc5a', '#a5b450', '#e87a90', '#ffb450', '#c8dc78', '#289b87'], ['#7a1f2b', '#a8641e', '#c9a227', '#3f5d3a', '#1f4e6b', '#4b3a73', '#8b7d6b']];
+  // Para el resaltador: flúor, pasteles y vivos
+  const MARCAS = [['#fff04d', '#ffb84d', '#ff8fa3', '#ff7ae0', '#b98cff', '#6fc3ff', '#7ce68a'], ['#fff3a6', '#ffd9b0', '#ffc4cf', '#f3c4ec', '#d3c6fb', '#bfe0fb', '#c4edc6'], ['#ffcf33', '#ff7a59', '#e85fa8', '#8f9bff', '#3fd0ea', '#5fe3d0', '#c6ea4f']];
+  const paletas = marca => marca ? [PALETAS[0], ...MARCAS, ...PALETAS.slice(1)] : PALETAS;
   const G = '#9c9ca1', O = '#6e6e74';
   const DIB = {
     pluma: { '': '<path fill="G" d="M20 4c4 14 10 22 10 32 0 8-4 14-5 18H15c-1-4-5-10-5-18C10 26 16 18 20 4z"/><path stroke="O" stroke-width="1" d="M20 8v24"/><path fill="C" d="M18 30h4v12h-4zM13 57h14q4 8 4 33H9q0-25 4-33z"/>',
@@ -36,7 +39,7 @@ const P = (() => {
   }
   const grosor = () => { const l = cual(), a = ahora(), [mn, mx] = rango(l, a.n || ''); return desliza('w', 'Grosor', Math.round(Math.max(mn, Math.min(mx, a.w || mn)) * 2) / 2, mn, mx, .5); };
   function colores() {
-    const p = T.pref(), c = ahora().c, rec = p.rec || [], hojas = [rec.length ? rec : PALETAS[0], ...PALETAS]; if (pag === null) pag = rec.includes(c) ? 0 : Math.max(0, hojas.findIndex((h, i) => i && h.includes(c)));
+    const p = T.pref(), c = ahora().c, rec = p.rec || [], hojas = [rec.length ? rec : PALETAS[0], ...paletas(cual() === 'marca')]; if (pag === null) pag = rec.includes(c) ? 0 : Math.max(0, hojas.findIndex((h, i) => i && h.includes(c)));
     const esta = hojas[pag].includes(c);
     return `<div class="g fcol">${hojas[pag].map(k => `<button data-op="pcol" data-k="${k}" class="dot" style="--k:${B.valor(k)}" aria-label="${B.nombre(k)}" aria-pressed="${k === c}"></button>`).join('')}<button class="gota" data-op="pgota" aria-label="Tomar un color de la hoja" title="Tomar un color de la hoja">${ico('gota')}</button><label class="dotc rueda" title="Elegir otro color"><input type="color" data-op-color="pcol" value="${/^#/.test(c) ? c : '#8b5e3c'}" aria-label="Elegir otro color" style="${esta ? '' : `--k:${B.valor(c)}`}"></label></div>
 <div class="pags">${hojas.map((_, i) => `<button data-op="ppag" data-k="${i}" aria-label="${i ? 'Paleta ' + i : 'Colores recientes'}" title="${i ? 'Paleta ' + i : 'Colores recientes'}" aria-pressed="${i === pag}"><i class="${i ? '' : 'rel'}"></i></button>`).join('')}</div>`;
@@ -65,9 +68,13 @@ const P = (() => {
   const conservar = () => { const l = T.lapiz(), a = ahora(); T.cambiar({ guardadas: { ...guardadas(), [l + ':' + (a.n || '')]: { c: a.c, w: a.w, a: a.a, y: a.y } } }); };
   function usarColor(c) { poner({ c }); if (modo !== 'estilo') conservar(); }
 
+  // Todos los colores de una vez, para el bolígrafo o el resaltador
+  const todos = (op, on, marca = T.lapiz() === 'marca') => B.rejilla(op, on, [...new Set([...paletas(marca).flat(), ...(marca ? [] : B.LETRAS.map(x => x[0]))])].map(k => [k, B.LETRAS.find(x => x[0] === k)?.[1]]));
+  const tamGoma = () => { const d = T.pref().goma; return `<div class="gomaver"><i style="--d:${d}px"></i></div>` + desliza('goma', 'Tamaño del borrador', d, 4, 120, 2); };
+
   function borrador() {
     const p = T.pref(), ra = (k, t) => `<label class="radio"><input type="radio" name="goma" data-goma="${k}" ${p.borra === k ? 'checked' : ''}><span>${t}</span></label>`;
-    return `<div class="lap"><div class="cabp"><b>Borrador</b><i></i>${boton('pcerrar', 'x', 'Cerrar')}</div>${ra('trazo', 'Por trazo')}${ra('zona', 'Por área')}${B.llave('data-solo="h"', 'Borrar solo el resaltador', p.solo === 'h')}${B.llave('data-solo="t"', 'Borrar solo la cinta', p.solo === 't')}<hr>${B.fila('data-op="todo"', '', '<b>Borrar toda la escritura a mano</b>')}${B.llave('data-pref="dedo"', 'Borrar también con el dedo', p.dedo)}</div>`;
+    return `<div class="lap"><div class="cabp"><b>Borrador</b><i></i>${boton('pcerrar', 'x', 'Cerrar')}</div>${tamGoma()}${ra('trazo', 'Por trazo')}${ra('zona', 'Por área')}${B.llave('data-solo="h"', 'Borrar solo el resaltador', p.solo === 'h')}${B.llave('data-solo="t"', 'Borrar solo la cinta', p.solo === 't')}<hr>${B.fila('data-op="todo"', '', '<b>Borrar toda la escritura a mano</b>')}${B.llave('data-pref="dedo"', 'Borrar también con el dedo', p.dedo)}</div>`;
   }
   // Orden de la barra
   const orden = () => { const o = (T.pref().orden || []).filter(x => B.BARRA.some(b => b[0] === x)); return [...o, ...B.BARRA.map(b => b[0]).filter(x => !o.includes(x))]; };
@@ -77,16 +84,17 @@ const P = (() => {
   function accion(op, k) {
     const p = T.pref(), l = cual(), a = ahora();
     if (op === 'pcerrar') B.cerrar();
+    else if (op === 'pinta') { B.cerrar(); T.accion('ci', k); }
     else if (op === 'punta') {
       if (modo === 'estilo') poner({ n: k });
       else { conservar(); const d = guardadas()[l + ':' + k] || PUNTAS[l].find(x => x[0] === k)[2]; T.cambiar({ [l]: { ...a, a: undefined, y: undefined, ...d, n: k }, estilo: l === 'pluma' && p.estilo === 'o' ? '' : p.estilo }); }
       pag = null; re();
     }
-    else if (op === 'pcol') { usarColor(k); reciente(k); if (!PALETAS.some(x => x.includes(k))) pag = 0; re(); }
+    else if (op === 'pcol') { usarColor(k); reciente(k); if (!paletas(l === 'marca').some(x => x.includes(k))) pag = 0; re(); }
     else if (op === 'plinea') { poner({ y: k || undefined }); if (modo !== 'estilo') conservar(); re(); }
     else if (op === 'ppag') { pag = +k; re(); }
     else if (op === 'pgota') { const v = modo, b = B.abierto(); B.cerrar(); A.avisar('Tocá en la hoja el trazo o la letra que tiene el color que querés'); T.gotero(c => { if (!c) return A.avisar('Ahí no encontré ningún color'); modo = v; usarColor(c); reciente(c); pag = 0; if (b) B.abrir(b, html()); }); }
-    else if (op === 'pmas') { const que = k.slice(1), i = B.pop.querySelector(`input[data-que=${que}]`); i.value = +i.value + (k[0] === '-' ? -1 : 1) * (que === 'w' ? .5 : 5); mover(i); }
+    else if (op === 'pmas') { const que = k.slice(1), i = B.pop.querySelector(`input[data-que=${que}]`); i.value = +i.value + (k[0] === '-' ? -1 : 1) * (que === 'w' ? .5 : que === 'goma' ? 4 : 5); mover(i); }
     else if (op === 'pfavs') { lista = !lista; re(); }
     else if (op === 'pfav') { const fs = p.favs || [], ya = fs.find(f => igual(f, l, a)); if (!ya && fs.length >= 12) return A.avisar('Ya tenés 12 favoritos: sacá alguno primero'), true; T.cambiar({ favs: ya ? fs.filter(f => f !== ya) : [...fs, { l, n: a.n || '', c: a.c, w: a.w, a: a.a, y: a.y }] }); re(); }
     else if (op === 'pfavusa') { const { l: q, ...f } = p.favs[k]; B.cerrar(); if (T.herr() !== q) T.herramienta(q); conservar(); T.cambiar({ [q]: { ...T.pref()[q], a: undefined, y: undefined, ...f }, estilo: '' }); }
@@ -100,6 +108,7 @@ const P = (() => {
   }
   function mover(i) {                      // grosor e intensidad
     const v = +i.value, d = i.closest('.desl'); d.style.setProperty('--v', (v - i.min) / (i.max - i.min)); d.querySelector('output').textContent = String(v).replace('.', ',');
+    if (i.dataset.que === 'goma') { B.pop.querySelector('.gomaver i').style.setProperty('--d', v + 'px'); return T.cambiar({ goma: v }); }
     poner(i.dataset.que === 'a' ? { a: v / 100 } : { w: v }); if (modo !== 'estilo' && PUNTAS[T.lapiz()]) conservar();
   }
   function cambio(e) {
@@ -156,5 +165,5 @@ const P = (() => {
     new ResizeObserver(() => verZona()).observe(sv);
   }
   const zonaMitad = () => (zona?.w || 240) / 2;
-  return { RANGO, abrir, estilo, borrador, configurar, orden, accion, mover, cambio, grosor, mostrar, iniciar, reciente, alPintar: k => { if (zona?.k === k) verZona(); }, vaciar: () => { zona = null; verZona(); } };
+  return { RANGO, todos, tamGoma, abrir, estilo, borrador, configurar, orden, accion, mover, cambio, grosor, mostrar, iniciar, reciente, alPintar: k => { if (zona?.k === k) verZona(); }, vaciar: () => { zona = null; verZona(); } };
 })();

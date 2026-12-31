@@ -134,7 +134,13 @@ body:not([data-h=texto]):not([data-h=leer]) .obj:not(.dibujo){pointer-events:non
 [data-b]{font-weight:700}[data-i]{font-style:italic}[data-s]{text-decoration:line-through}[data-u][data-s]{text-decoration:underline line-through}
 [data-f=sans]{font-family:"Source Sans 3",sans-serif;font-style:normal}[data-f=libro]{font-family:var(--serif);font-style:normal}[data-f=cursiva]{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:1.15em}[data-f=caligr]{font-family:Tangerine,cursive;font-weight:700;font-style:normal;font-size:1.5em}
 [data-f][data-i]{font-style:italic}
-span[data-h=verde]{background:light-dark(#cdf0d3,#1f5a2e)}span[data-h=celeste]{background:light-dark(#cde7ff,#1d4a72)}span[data-h=rosa]{background:light-dark(#ffd9e4,#6d2b41)}span[data-h=gris]{background:light-dark(#e4e0da,#4a443d)}
+span[data-h=verde]{background:light-dark(#cdf0d3,#1f5a2e)}span[data-h=celeste]{background:light-dark(#cde7ff,#1d4a72)}span[data-h=rosa]{background:light-dark(#ffd9e4,#6d2b41)}span[data-h=gris]{background:light-dark(#e4e0da,#4a443d)}span[data-h^="#"]{background:light-dark(color-mix(in srgb,var(--h) 50%,#fff),color-mix(in srgb,var(--h) 45%,#161310))}
+.rej{width:min(294px,calc(100vw - 38px));padding:4px 0}.rej .cuad::before{width:29px;height:29px}.todos i{width:25px;height:25px;border-radius:50%;background:radial-gradient(circle,var(--bg) 26%,transparent 28%),conic-gradient(#e03131,#f59f00,#2f9e44,#1c7ed6,#9c36b5,#e03131)}
+.gomaver{height:124px;display:grid;place-items:center}.gomaver i{width:var(--d);height:var(--d);border-radius:50%;border:1.5px solid var(--ink);background:color-mix(in srgb,var(--soft) 22%,transparent)}
+#goma{position:fixed;z-index:9;pointer-events:none;border-radius:50%;border:1.5px solid var(--ink);background:color-mix(in srgb,var(--soft) 18%,transparent);transform:translate(-50%,-50%)}
+/* Lo que se lleva de una columna a otra se ve por encima de las tres */
+#fantasma{position:fixed;inset:0;z-index:6;pointer-events:none}#fantasma>div{position:absolute;inset:0;transform-origin:0 0}#fantasma svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#fantasma .obj{pointer-events:none!important}.llevando :is(.ink,.objs) .sl{opacity:0!important}
+.obj.sl{outline:2px dashed var(--btn)!important;outline-offset:3px}.mia .pasa{width:40px;min-height:44px;text-align:center;color:var(--soft);font-size:18px;flex:none}
 #panel{position:fixed;right:10px;top:54px;width:min(340px,calc(100vw - 20px));max-height:calc(100% - 72px);overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 44px rgba(40,20,10,.22);padding:0 16px 16px;z-index:20}
 #panel>div:first-child{position:sticky;top:0;background:var(--card);display:flex;align-items:center;justify-content:space-between;padding:10px 0 4px;z-index:1}
 #cerrar{width:44px;height:44px;text-align:center;font-size:24px;color:var(--soft)}
@@ -288,7 +294,7 @@ form label{font-size:14px;font-weight:600}
 <div id="grande" hidden role="dialog" aria-label="Imagen ampliada"><button aria-label="Cerrar">×</button><img alt=""></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="arcoiris" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="150" y2="90" spreadMethod="reflect"><stop offset="0" stop-color="#e0a100"/><stop offset=".35" stop-color="#2f9e44"/><stop offset=".7" stop-color="#1c7ed6"/><stop offset="1" stop-color="#9c36b5"/></linearGradient></defs></svg>
 <canvas id="lienzo" aria-hidden="true"></canvas><svg id="vivo" aria-hidden="true"><g class="ink2"/></svg>
-<svg id="lazo" aria-hidden="true"><path/></svg>
+<svg id="lazo" aria-hidden="true"><path/></svg><div id="goma" hidden></div>
 <div id="aviso" hidden role="status"><span></span><button>Deshacer</button></div>
 <script src="aparato.js"></script>
 <script src="datos.js"></script>

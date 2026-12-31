@@ -21,7 +21,11 @@ const B = (() => {
   const BARRA = [['ci', '', 'Color del bolígrafo'], ['grosor', '', 'Grosor del bolígrafo'], ['undo', 'undo', 'Deshacer'], ['redo', 'redo', 'Rehacer'], ...EXTRA.map(([, n, t]) => [n, n, t])];
   const COL = [['negro', 'Negro', 'ink'], ['rojo', 'Rojo', 'rojo'], ['naranja', 'Naranja', 'naranja'], ['amarillo', 'Amarillo', 'amarillo'], ['verde', 'Verde', 'verde'], ['azul', 'Azul', 'azul'], ['violeta', 'Violeta', 'violeta']];
   const nombre = c => COL.find(x => x[0] === c)?.[1] || 'Color propio', valor = c => { const x = COL.find(y => y[0] === c); return x ? `var(--${x[2]})` : c; };
-  const FONDOS = [['1', 'Amarillo'], ['verde', 'Verde'], ['celeste', 'Celeste'], ['rosa', 'Rosa'], ['gris', 'Gris']];
+  // Fondos del texto. Los cinco primeros se guardan por su nombre; los demás, por su color, y se ven más claros o más oscuros según el modo.
+  const FONDOS = [['1', 'Amarillo claro'], ['verde', 'Verde claro'], ['celeste', 'Celeste claro'], ['rosa', 'Rosa claro'], ['gris', 'Gris claro'], ['#ffd60a', 'Amarillo'], ['#ffb300', 'Ámbar'], ['#ff8a3d', 'Naranja'], ['#ff5c5c', 'Coral'], ['#ff4f9a', 'Rosa fuerte'], ['#d95fe6', 'Fucsia'], ['#a06bff', 'Violeta'], ['#5b7cff', 'Azul'], ['#2f9bff', 'Celeste'], ['#22c3e6', 'Turquesa'], ['#14c8a8', 'Verde agua'], ['#35c759', 'Verde'], ['#a4d61f', 'Lima'], ['#c9a26a', 'Arena'], ['#8b7d6b', 'Tierra']];
+  const CLAROS = { 1: 'var(--marca)', verde: 'light-dark(#cdf0d3,#1f5a2e)', celeste: 'light-dark(#cde7ff,#1d4a72)', rosa: 'light-dark(#ffd9e4,#6d2b41)', gris: 'light-dark(#e4e0da,#4a443d)' };
+  const fondo = k => CLAROS[k] || (/^#[0-9a-f]{6}$/i.test(k) ? `light-dark(color-mix(in srgb,${k} 50%,#fff),color-mix(in srgb,${k} 45%,#161310))` : '');
+  const LETRAS = [['#d6457f', 'Rosa'], ['#d4583a', 'Coral'], ['#a0703c', 'Marrón'], ['#b57a00', 'Ocre'], ['#7d8b1f', 'Oliva'], ['#4c9a5b', 'Verde claro'], ['#12908a', 'Turquesa'], ['#1592b8', 'Celeste'], ['#5f6fd8', 'Índigo'], ['#8a8178', 'Gris']];
   const FUENTES = [['', 'La de siempre'], ['sans', 'Sencilla'], ['libro', 'De libro'], ['cursiva', 'Cursiva'], ['caligr', 'Caligráfica']];
   const TAMS = [8, 10, 12, 14, 17, 20, 24, 28, 32, 40, 48];
   const MENU = [['pdf', 'pdf', 'PDF'], ['voz', 'voz', 'Grabación de voz'], 0, ['imagen', 'img', 'Imagen'], ['camara', 'camara', 'Cámara'], ['escan', 'escan', 'Escanear documento'], ['audio', 'musica', 'Archivo de audio'], ['dibujo', 'dibujo', 'Dibujo'], ['nota', 'nota', 'Nota adhesiva'], ['tabla', 'tabla', 'Tabla']];
@@ -34,7 +38,7 @@ const B = (() => {
     + '<span id="vva">0:00</span><input type="range" id="vlinea" min="0" max="1" step="any" value="0" aria-label="Avance del sonido"><span id="vdura">0:00</span>' + bot('data-m="audios"', 'lista', 'Lista de grabaciones');
   $('#flota').innerHTML = bot('data-op="voz" id="fvoz"', 'onda', 'Escuchar lo grabado') + bot('data-op="entera"', 'achica', 'Salir de pantalla completa');
   $('#barra .f2').innerHTML = [['texto', 'Teclado'], ['pluma', 'Bolígrafo'], ['marca', 'Resaltador'], ['borra', 'Borrador'], ['lazo', 'Lazo']].map(([h, t]) => bot(`data-h="${h}"`, h, t)).join('') + bot('data-op="dedo"', 'dedo', 'Escribir y dibujar con el dedo o el mouse') + '<hr>'
-    + [0, 1, 2, 3, 4].map(i => `<button data-op="ci" data-n="${i}" data-x="ci" class="dot"></button>`).join('') + '<button data-m="grosor" data-x="grosor" aria-label="Grosor" title="Grosor"><i id="raya"></i></button>'
+    + [0, 1, 2, 3, 4].map(i => `<button data-op="ci" data-n="${i}" data-x="ci" class="dot"></button>`).join('') + '<button data-m="colores" data-x="ci" class="todos" aria-label="Más colores" title="Más colores"><i></i></button><button data-m="grosor" data-x="grosor" aria-label="Grosor" title="Grosor"><i id="raya"></i></button>'
     + bot('data-op="undo" data-x="undo"', 'undo', 'Deshacer') + bot('data-op="redo" data-x="redo"', 'redo', 'Rehacer') + EXTRA.map(([a, n, t]) => bot(`data-${a} data-x="${n}"`, n, t)).join('') + '<hr style="order:98">' + bot('data-m="conf" style="order:99"', 'conf', 'Configurar la barra');
   $('#abajo').innerHTML = bot('data-op="casilla"', 'casilla', 'Casilla para marcar') + bot('data-m="color"', 'color', 'Color del texto', '<path id="rcolor" d="M4 20.500h16" stroke-width="2.600"/>') + bot('data-m="fondo"', 'fondo', 'Fondo del texto', '<path id="rfondo" d="M4 20.500h16" stroke-width="2.600"/>')
     + '<button data-m="fuente" class="an" aria-label="Tipo de letra" title="Tipo de letra">Aa<small>▾</small></button><button data-m="tam" class="an" aria-label="Tamaño de la letra" title="Tamaño de la letra"><span id="ntam">17</span><small>▾</small></button>'
@@ -56,5 +60,9 @@ const B = (() => {
   const fila = (at, n, t, on) => `<button class="op" ${at} aria-pressed="${!!on}">${n ? svg(n) : ''}<span>${t}</span></button>`;
   const llave = (id, t, on) => `<label class="fil">${t}<input type="checkbox" ${id} ${on ? 'checked' : ''}></label>`;
   const muestras = (op, on, otro = true) => `<div class="g">${COL.map(([k, t, v]) => `<button data-op="${op}" data-k="${k}" class="dot" style="--k:var(--${v})" aria-label="${t}" aria-pressed="${on === k}"></button>`).join('')}${otro ? `<label class="dotc"><input type="color" data-op-color="${op}" value="${/^#/.test(on) ? on : '#8b5e3c'}" aria-label="Otro color"></label>` : ''}</div>`;
-  return { svg, EXTRA, BARRA, FONDOS, FUENTES, TAMS, MENU, nombre, valor, abrir, cerrar, fila, llave, muestras, pop, abierto: () => (pop.hidden ? null : de) };
+  // Todos los colores juntos. xs: [clave, nombre, cómo se ve]
+  const rejilla = (op, on, xs, clase = '') => `<div class="g rej">${xs.map(([k, t, v]) => `<button data-op="${op}" data-k="${k}" class="dot ${clase}" style="--k:${v || valor(k)}" aria-label="${t || nombre(k)}" title="${t || nombre(k)}" aria-pressed="${String(on || '') === k}"></button>`).join('')}<label class="dotc rueda" title="Elegir otro color"><input type="color" data-op-color="${op}" value="${/^#/.test(on) ? on : '#8b5e3c'}" aria-label="Elegir otro color"></label></div>`;
+  const fondos = on => rejilla('h', on, FONDOS.map(([k, t]) => [k, t, fondo(k)]), 'cuad') + fila('data-op="h" data-k=""', '', 'Sin fondo', !on);
+  const letras = on => rejilla('c', on, [...COL.map(([k, t]) => [k, t]), ...LETRAS]) + fila('data-op="c" data-k=""', '', 'Color normal', !on);
+  return { rejilla, fondos, letras, fondo, LETRAS, svg, EXTRA, BARRA, FONDOS, FUENTES, TAMS, MENU, nombre, valor, abrir, cerrar, fila, llave, muestras, pop, abierto: () => (pop.hidden ? null : de) };
 })();
