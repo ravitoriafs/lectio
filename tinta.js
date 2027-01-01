@@ -84,7 +84,7 @@ const T = (() => {
   }
   const junto = b => varias() && !!b.closest('#izq');           // la hoja izquierda va unida a las lecturas
   let alta = 0; const pantalla = () => alta = Math.max(alta, innerHeight);
-  function crecer(b, k) { let y = 0; de(k).forEach(s => puntos(s).forEach(p => { if (p[1] > y) y = p[1]; })); y = Math.max(y, A?.fondo(k) || 0); const an = b.classList.contains('ancha') || junto(b); b.style.minHeight = Math.max(an ? 420 : Math.max(900, 2.5 * pantalla()), y + (an ? 260 : Math.max(500, 2 * pantalla()))) + 'px'; }   // siempre queda hoja libre abajo
+  function crecer(b, k) { let y = 0; de(k).forEach(s => puntos(s).forEach(p => { if (p[1] > y) y = p[1]; })); y = Math.max(y, A?.fondo(k) || 0); const an = b.classList.contains('ancha') || junto(b); b.style.minHeight = Math.max(an ? 420 : Math.max(900, 2.5 * pantalla()), y + (an ? 260 : Math.max(500, 2 * pantalla()))) + 'px'; hueco(b); }   // siempre queda hoja libre abajo
   const glosa = (b, k) => { b.classList.toggle('glosa', !!k); if (k) { b.dataset.ink = k; pintar(k, b); medir(); } else b.removeAttribute('data-ink'); };   // lo dibujado sobre los pasajes y los Padres de un versículo
   const bloque = (b, k) => { b.dataset.ink = k; pintar(k, b); };
   const pintarTodo = () => { document.querySelectorAll('[data-ink]').forEach(b => pintar(b.dataset.ink, b)); marco(); };
@@ -158,15 +158,21 @@ const T = (() => {
   const zVers = s => { if (!varias() || s.id !== 'izq') return tamDe(s.id) * veces(s); const m = A.$('main').clientWidth, a = Math.max(300, m / 3.8 + 2) - 32; return Math.max(.5, Math.min(1.5, (m - 48) / a, pref.tam)); };
   const renglon = b => +b.dataset.re || anchoDe(b);   // hasta dónde llega el renglón: no cambia al maximizar
   function columnas(cs) { pref.cols = cs; guardarPref(); ajustar(); }
+  // El navegador redondea el alto de cada renglón a puntos de la pantalla, y cada tamaño lo redondea distinto: en un texto largo la letra se
+  // corría respecto de lo dibujado. Por eso la hoja se arma siempre a un mismo tamaño y se agranda o achica entera, como una foto.
+  const FIJO = 1.36;                       // el que menos se aparta de las medidas justas en la tablet
+  function aumentar(b, z) { b.dataset.z = z; b.style.zoom = FIJO; b.style.transformOrigin = '0 0'; b.style.transform = `scale(${z / FIJO})`; hueco(b); }
+  function hueco(b) { const q = +b.dataset.z / FIJO - 1; if (q !== q) return; b.style.marginBottom = b.offsetHeight * q + 'px'; b.style.marginRight = b.offsetWidth * q + 'px'; }   // el lugar que ocupa ya agrandada
+  const altoHojas = new ResizeObserver(xs => xs.forEach(x => hueco(x.target)));
   function hoja(b, quieta) {
     const c = b.parentNode, w = util(c), ancha = b.classList.contains('ancha'); if (w <= 0) return;
-    if (ancha) { b.style.zoom = varias() ? zoom : Math.min(1.5, w / ANCHO) * pref.tam; return; }
+    if (ancha) { aumentar(b, varias() ? zoom : Math.min(1.5, w / ANCHO) * pref.tam); return; }
     const tt = tamDe(c.id);
     const t = A.texto(b), v = varias(), uno = pideDe(b), re = v && junto(b) ? Math.max(uno, par([]).n) : Math.round(Math.max(uno, v ? normal(c) / base(c) : ANCHO_PAG)),   // el renglón de siempre, con las tres columnas abiertas
       une = v && junto(b) && !cerradas().includes('centro') && re * zoom <= w + 8, z = une ? zoom : v ? llena(c, re) * tt : w / re * tt, an = Math.max(re, une ? Math.floor(w / zoom) : Math.round(w / z));
     const que = b.dataset.ink + ' ' + (t || 0); if (quieta && !une && b.dataset.que === que && uno > +b.dataset.re && uno <= +b.dataset.an) return;   // si escribe más a la derecha y hay papel, la hoja no cambia de tamaño bajo el lápiz
     b.dataset.que = que;
-    b.dataset.an = an; b.dataset.re = re; b.style.width = an + 'px'; b.style.zoom = une || !v ? z : w / an;   // unida: el mismo aumento que las lecturas, así cada nota sigue a la altura de su texto
+    b.dataset.an = an; b.dataset.re = re; b.style.width = an + 'px'; aumentar(b, une || !v ? z : w / an);   // unida: el mismo aumento que las lecturas, así cada nota sigue a la altura de su texto
     b.querySelector('.ed').style.width = t ? t + 'px' : an > re ? re + 'px' : '';   // con algo dibujado, los renglones no se mueven
   }
   function ajustar() {                     // la hoja siempre mide 420: así los renglones no cambian al girar la tablet
@@ -185,10 +191,10 @@ const T = (() => {
     document.body.classList.toggle('ampliada', mayor);
     document.body.style.setProperty('--cols', Object.keys(an).map(x => cs.includes(x) ? TIRA + 'px' : an[x]).join(' '));
     const c = document.querySelector('#centro'), e = getComputedStyle(c), w = c.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight);
-    if (w > 0) { zoom = dos ? dos.z : zs ? zs : sola ? Math.min(w / ANCHO, 1.5 * pref.tam) : Math.min(1.5, w / ANCHO) * (v ? 1 : pref.tam); document.querySelector('#hoja').style.zoom = zoom; m.style.setProperty('--z', zoom); }
+    if (w > 0) { zoom = dos ? dos.z : zs ? zs : sola ? Math.min(w / ANCHO, 1.5 * pref.tam) : Math.min(1.5, w / ANCHO) * (v ? 1 : pref.tam); const ho = document.querySelector('#hoja'); aumentar(ho, zoom); ho.style.marginLeft = Math.max(0, (w - ANCHO * zoom) / 2) / FIJO + 'px'; m.style.setProperty('--z', zoom); }
     else if (v) zoom = aumento();
     document.querySelectorAll('.pag').forEach(b => hoja(b)); const pi = document.querySelector('#izq .pag'), si = pi.parentNode, solaI = v && w <= 0 && pi.offsetWidth;
-    if (w > 0) altoC = c.offsetHeight / zoom; if (solaI) m.style.setProperty('--z', pi.style.zoom); si.style.minHeight = solaI ? Math.max(3 * m.clientHeight, altoC * pi.style.zoom) + 'px' : '';   // sin las lecturas, la izquierda sigue igual de larga
+    if (w > 0) altoC = c.offsetHeight / zoom; if (solaI) m.style.setProperty('--z', pi.dataset.z); si.style.minHeight = solaI ? Math.max(3 * m.clientHeight, altoC * pi.dataset.z) + 'px' : '';   // sin las lecturas, la izquierda sigue igual de larga
     document.querySelector('#cols').style.paddingRight = m.offsetWidth - m.clientWidth + 'px';
     dispatchEvent(new Event('lectio:tam'));
     document.querySelectorAll('.vers').forEach(x => { const s = x.closest('section'), z = zVers(s); x.style.zoom = z; x.style.width = z !== 1 && !(v && s.id === 'izq') ? (v ? normal(s) : util(s)) + 'px' : ''; }); medir();
@@ -298,7 +304,7 @@ const T = (() => {
   let sombra = null; const sinFantasma = () => { sombra?.remove(); sombra = null; document.body.classList.remove('llevando'); };
   function fantasma() {
     sinFantasma(); const m = A.$('main').getBoundingClientRect(), d = sombra = document.createElement('div'), i = document.createElement('div'), sv = document.createElementNS(NS, 'svg'); d.id = 'fantasma'; d.style.clipPath = `inset(${m.top}px ${Math.max(0, innerWidth - m.right)}px ${Math.max(0, innerHeight - m.bottom)}px ${m.left}px)`;
-    cosas.forEach(id => { const n = A.cosas.nodo(id); if (!n) return; const r = n.getBoundingClientRect(), c = n.cloneNode(true); c.classList.remove('sl', 'on'); c.style.cssText = `left:0;top:0;width:${n.offsetWidth}px;transform-origin:0 0;transform:translate(${r.left}px,${r.top}px) scale(${escala(n.closest('[data-ink]'))})`; i.append(c); });
+    cosas.forEach(id => { const n = A.cosas.nodo(id); if (!n) return; const r = n.getBoundingClientRect(), c = n.cloneNode(true); c.classList.remove('sl', 'on'); const e = document.createElement('div'), h = n.closest('.pag') ? FIJO : 1; c.style.cssText = `left:0;top:0;width:${n.offsetWidth}px;zoom:${h}`; e.style.cssText = `position:absolute;left:0;top:0;transform-origin:0 0;transform:translate(${r.left}px,${r.top}px) scale(${escala(n.closest('[data-ink]')) / h})`; e.append(c); i.append(e); });
     elegidos.map(e => e.k).filter((k, j, xs) => xs.indexOf(k) === j).forEach(k => { const b = nodo(k), q = b?.getBoundingClientRect(); if (!q?.width) return; const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'ink2'); g.setAttribute('transform', `translate(${q.left} ${q.top}) scale(${escala(b)})`); g.append(...[...b.querySelectorAll(':scope>.ink .sl')].map(p => { const c = p.cloneNode(); c.classList.remove('sl'); return c; })); sv.append(g); });
     i.append(sv); d.append(i); document.body.append(d); document.body.classList.add('llevando');
   }
@@ -576,7 +582,7 @@ const T = (() => {
     m.addEventListener('dragstart', e => { if (herr !== 'texto' && herr !== 'leer') e.preventDefault(); });
     addEventListener('pagehide', vaciar); document.addEventListener('visibilitychange', () => { if (document.hidden) vaciar(); });
     ['#der', '#ventana'].forEach(s => a.$(s)?.addEventListener('scroll', () => cuantos() && marco(), { passive: true })); m.addEventListener('scroll', () => cuantos() && marco(), { passive: true }); addEventListener('resize', () => marco());
-    const ro = new ResizeObserver(ajustar); ['#centro', '#izq', '#der'].forEach(i => ro.observe(a.$(i))); ajustar(); mostrar();
+    a.$$('#hoja,.pag').forEach(b => altoHojas.observe(b)); const ro = new ResizeObserver(ajustar); ['#centro', '#izq', '#der'].forEach(i => ro.observe(a.$(i))); ajustar(); mostrar();
   }
   // Lo que queda por debajo de una altura baja o sube junto.
   const correr = (k, y, dy) => poner(k, de(k).map(s => { const ps = puntos(s); return ve(s) && Math.min(...ps.map(p => p[1])) >= y - 3 ? { ...suelto(s), p: escribir(ps.map(p => [p[0], p[1] + dy, p[2]]), s.e) } : s; }));
