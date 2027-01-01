@@ -297,7 +297,7 @@ function tarjeta({ id, titulo, sub, ps, url, propia, mano, ir }) {
   if (ab && mano) {
     const m = el('div', { className: 'mano' }); m.dataset.alto = mano; T.bloque(m, id);
     c.append(m, el('button', { className: 'link', style: 'padding:0 16px', textContent: 'Más espacio', onclick: () => { guardar(id, { ...store.get(id), mano: mano + 170 }); pintarLados(); } }));
-  } else if (ab) { const d = el('div', { className: 'c' }, ...ps.map(p => el('p', { textContent: p }))); if (url) d.append(el('a', { href: url, target: '_blank', rel: 'noopener', textContent: 'Abrir la fuente ›' })); if (ir) d.append(el('button', { className: 'link', textContent: 'Abrir esa lectio ›', onclick: () => abrir(ir) })); c.append(d); }
+  } else if (ab) { const d = el('div', { className: 'c' }, ...ps.map(p => p.nodeType ? p : el('p', { textContent: p }))); if (url) d.append(el('a', { href: url, target: '_blank', rel: 'noopener', textContent: 'Abrir la fuente ›' })); if (ir) d.append(el('button', { className: 'link', textContent: 'Abrir esa lectio ›', onclick: () => abrir(ir) })); c.append(d); }
   return c;
 }
 const corto = k => lectDe[k].abr + ', ' + num[k];
@@ -331,10 +331,25 @@ function padres(cont) {
   cont.append(el('h3', { textContent: 'Padres de la Iglesia' }), ...todos.filter(x => !ocultos.includes(x)).map(([d, id]) => tarjeta(comoPadre(d, id))));
   if (ocultos.length) cont.append(el('button', { className: 'link', textContent: 'Recuperar lo que borraste', onclick: () => { ocultos.forEach(([, id]) => guardar('hide-' + id, null)); pintarLados(); } }));
 }
+// En qué Misas se lee o se canta el versículo marcado, en los dos misales (misal.js). Primero el nombre del misal, y al tocarlo se abre.
+const MISALES = [[1, 'Misal antiguo', '1962'], [0, 'Misal nuevo', 'Pablo VI']];
+function misal(cont) {
+  cont.replaceChildren(); if (!sel) return;
+  const todo = MISAL.v[sel] || [], libro = lectDe[sel].abr.replace(/ \d+$/, '');
+  const misas = ns => {   // los nombres; si son muchos, los primeros y un botón para el resto
+    const pon = xs => xs.map(n => el('p', { textContent: MISAL.c[n] })); if (ns.length < 6) return pon(ns);
+    const mas = el('button', { className: 'link', textContent: `Ver ${ns.length - 4} más`, onclick: () => mas.replaceWith(...pon(ns.slice(4))) }); return [...pon(ns.slice(0, 4)), mas];
+  };
+  const fichas = MISALES.map(([m, t, sub]) => [todo.filter(e => e[0] === m), 'misal-' + m + '-' + sel, t, sub]).filter(x => x[0].length), ocultos = fichas.filter(x => store.has('hide-' + x[1]));
+  cont.append(el('h3', { textContent: 'En el Misal Romano' }), ...fichas.filter(x => !ocultos.includes(x)).map(([es, id, titulo, sub]) =>
+    tarjeta({ id, titulo, sub, ps: es.map(([, parte, cita, ns]) => el('div', { className: 'misa' }, el('b', { textContent: parte }), el('small', { textContent: libro + ' ' + cita }), ...misas(ns))) })));
+  if (fichas.length < 2) cont.append(el('p', { className: 'sinmisa', textContent: fichas.length ? `No lo encontré en el ${fichas[0][2] === 'Misal nuevo' ? 'misal antiguo' : 'misal nuevo'}.` : 'No encontré este versículo en ninguno de los dos misales.' }));
+  if (ocultos.length) cont.append(el('button', { className: 'link', textContent: 'Recuperar lo que borraste', onclick: () => { ocultos.forEach(([, id]) => guardar('hide-' + id, null)); pintarLados(); } }));
+}
 function pintarLados() {
   if (G.k() && sel && G.k() !== sel) G.cerrar(); else G.cerrarNota();
   lado($('#refs'), 'r', L.refs, (d, id) => ({ id, titulo: d[1], ps: [d[2]], url: J + d[3] }), 'i');
-  lado($('#notas'), 'p', ancha.matches ? [] : L.padres, comoPadre, 'd'); padres($('#padres'));
+  lado($('#notas'), 'p', ancha.matches ? [] : L.padres, comoPadre, 'd'); misal($('#misal')); padres($('#padres'));
   if (ancha.matches && $('#notas').children.length === 1 && $('#notas > .cab')) $('#notas').replaceChildren();   // sin nada suyo de ese versículo, la columna derecha no muestra el recuadro con la cita
   const sola = !$('#notas').children.length; T.glosa($('#refs'), sel && `${L.id}_ri.${sel}`); T.glosa($('#notas'), sel && `${L.id}_rd.${sel}`); $('#notas').classList.toggle('sola', sola);
   if (!G.k()) pintada();
