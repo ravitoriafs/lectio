@@ -21,6 +21,8 @@ Lectio divina de los domingos, en tres columnas, como una página glosada mediev
 - **Tamaño del borrador:** tocá otra vez el borrador y movés la barra, de 4 a 120. El círculo muestra cuánto borra.
 - **Agrupar:** rodeá dos o más cosas con el lazo y tocá Agrupar; después se eligen, se mueven y se agrandan juntos. Desagrupar los separa.
 - **Tus notas:** quedan solo en tu aparato. En los tres puntitos podés guardar una copia y traerla en otro aparato.
+- **Crear tu propia lectio:** tocá el título y después «Crear mi lectio». Poné solo las citas del salmo, el Evangelio y las lecturas: los versículos, el griego, el latín, los pasajes relacionados y los Padres vienen solos.
+- **Años A, B y C:** en el mismo menú, todas las lectios por año y tiempo litúrgico.
 - **Domingos nuevos:** llegan solos cuando abrís la app con internet.
 
 Los textos, las imágenes y sus licencias están en [creditos.html](creditos.html).

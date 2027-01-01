@@ -240,7 +240,7 @@ function pintarCentro() {
     const ab = abiertas.has(l.id);
     const b = el('button', {}, el('h2', { textContent: l.nombre }), el('span', { textContent: ab ? 'Ocultar' : 'Ver el texto' }));
     b.setAttribute('aria-expanded', ab); b.onclick = () => { ab ? abiertas.delete(l.id) : abiertas.add(l.id); if (ab && sel && lectDe[sel] === l) { sel = null; soltar(); } if (ab) l.v.forEach(([x]) => varios.delete(x)); pintar(); barraVarios(); };
-    caja.append(b, el('p', { className: 'cita', textContent: l.cita }));
+    caja.append(b, el('p', { className: 'cita', textContent: l.cita })); if (l.id === 'l1' && L.aviso) caja.append(el('p', { className: 'lead', textContent: L.aviso }));
     if (ab) {
       if (l.resp) caja.append(el('p', { className: 'resp', textContent: l.resp }));
       l.v.forEach(([k, n]) => {
@@ -281,7 +281,7 @@ function pintarMas() {
     m.replaceChildren(); if (!sel) return;
     const l = m.dataset.lado, nueva = t => () => { if (!listo) return avisar('Esperá a que carguen tus notas');
       const id = 'card-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      guardar(id, { lado: l, ...(t ? { titulo: '' } : {}), texto: '', v: sel, lectio: L.id, fecha: L.titulo + ', ' + L.cuando.slice(0, 4), en: Date.now() }); pintarLados();
+      guardar(id, { lado: l, ...(t ? { titulo: '' } : {}), texto: '', v: sel, lectio: L.id, fecha: deQue(), en: Date.now() }); pintarLados();
       if (document.body.dataset.h !== 'texto') T.herramienta('texto'); const c = $(`[data-id="${id}"]`); enPanel(c); $('[contenteditable]', c).focus({ preventScroll: true }); };
     const cruz = el('button', { className: 'cruz', textContent: '+' }); cruz.setAttribute('aria-label', 'Agregar un versículo o una nota');
     cruz.onclick = () => m.replaceChildren(el('button', { textContent: 'Versículo', onclick: nueva(true) }), el('button', { textContent: 'Nota', onclick: nueva(false) }));
@@ -297,7 +297,7 @@ function tarjeta({ id, titulo, sub, ps, url, propia, mano, ir, fija }) {   // fi
   if (ab && mano) {
     const m = el('div', { className: 'mano' }); m.dataset.alto = mano; T.bloque(m, id);
     c.append(m, el('button', { className: 'link', style: 'padding:0 16px', textContent: 'Más espacio', onclick: () => { guardar(id, { ...store.get(id), mano: mano + 170 }); pintarLados(); } }));
-  } else if (ab) { const d = el('div', { className: 'c' }, ...ps.map(p => p.nodeType ? p : el('p', { textContent: p }))); if (url) d.append(el('a', { href: url, target: '_blank', rel: 'noopener', textContent: 'Abrir la fuente ›' })); if (ir) d.append(el('button', { className: 'link', textContent: 'Abrir esa lectio ›', onclick: () => abrir(ir) })); c.append(d); }
+  } else if (ab) { const d = el('div', { className: 'c' }, ...ps.map(p => typeof p === 'function' ? p() : p.nodeType ? p : el('p', { textContent: p }))); if (url) d.append(el('a', { href: url, target: '_blank', rel: 'noopener', textContent: 'Abrir la fuente ›' })); if (ir) d.append(el('button', { className: 'link', textContent: 'Abrir esa lectio ›', onclick: () => abrir(ir) })); c.append(d); }
   return c;
 }
 const corto = k => lectDe[k].abr + ', ' + num[k];
@@ -305,7 +305,7 @@ const propias = lado => [...store].filter(([id, d]) => id.startsWith('card-') &&
 function grupo(cont, tit, xs) { if (xs.length) cont.append(...(tit ? [el('h3', { textContent: tit })] : []), ...xs.map(tarjeta)); }
 // Si la lectura ya salió en otra lectio, lo que ella dejó en esa hoja vuelve acá: primero el nombre, y al tocarlo se abre.
 function hojasDeAntes(quien) {
-  return LECTIOS.filter(l => l.id !== L.id && l.lecturas.some(x => x.v?.some(v => v[0] === sel))).flatMap(l => {
+  return LM.todas().filter(l => l.id !== L.id && LM.tiene(l, sel)).flatMap(l => {
     const b = l.id + (quien === 'i' ? '_pi' : '_pd'), sueltos = O.de(b).filter(d => d.t === 'caja' || d.t === 'nota'), t = [texto(store.get('pag-' + l.id + '-' + quien)?.runs || []), ...sueltos.sort((x, y) => x.y - y.y).map(d => texto(d.runs || []))].map(x => x.trim()).filter(Boolean).join('\n'), mas = T.de(b).length || O.de(b).length > sueltos.length || (quien === 'i' && T.de(l.id + '_' + sel).length);
     return t || mas ? [{ id: 'hoja-' + b, titulo: 'Tu hoja de ' + l.titulo, sub: fechaDe(l), ps: [...(t ? [t] : []), ...(mas ? ['También hay cosas a mano o insertadas. Se ven al abrir esa lectio.'] : [])], ir: l }] : []; });
 }
@@ -317,7 +317,7 @@ function lado(cont, pre, datos, hacer, quien) {
   const cerrar = el('button', { className: 'link', textContent: 'Ocultar', onclick: () => { sel = null; soltar(); pintar(); } });
   cont.append(el('div', { className: 'cab' }, el('h3', { textContent: corto(sel) }), cerrar));
   grupo(cont, 'De una lectio anterior', [...mias.filter(d => d.lectio !== L.id && d.v === sel).map(ficha), ...hojasDeAntes(quien)]);
-  const todos = datos.map((d, i) => [d, pre + '-' + L.id + '-' + i]).filter(([d]) => d[0] === sel), ocultos = todos.filter(([, id]) => store.has('hide-' + id));
+  const todos = datos.map((d, i) => [d, d.id || pre + '-' + L.id + '-' + i]).filter(([d]) => d[0] === sel), ocultos = todos.filter(([, id]) => store.has('hide-' + id));
   grupo(cont, '', [...todos.filter(x => !ocultos.includes(x)).map(([d, id]) => hacer(d, id))]);
   const de = mias.filter(d => d.lectio === L.id && d.v === sel); grupo(cont, '', de.filter(d => d.mano).map(ficha)); cont.append(...de.filter(d => !d.mano).map(mia));
   if (ocultos.length) cont.append(el('button', { className: 'link', textContent: 'Recuperar lo que borraste', onclick: () => { ocultos.forEach(([, id]) => guardar('hide-' + id, null)); pintarLados(); } }));
@@ -327,7 +327,7 @@ function lado(cont, pre, datos, hacer, quien) {
 const ancha = matchMedia('(min-width:700px)'), comoPadre = (d, id) => ({ id, titulo: d[1], sub: d[2], ps: d[3], url: d[4] });
 function padres(cont) {
   cont.replaceChildren(); if (!sel || !ancha.matches) return;
-  const todos = L.padres.map((d, i) => [d, 'p-' + L.id + '-' + i]).filter(([d]) => d[0] === sel), ocultos = todos.filter(([, id]) => store.has('hide-' + id)); if (!todos.length) return;
+  const todos = L.padres.map((d, i) => [d, d.id || 'p-' + L.id + '-' + i]).filter(([d]) => d[0] === sel), ocultos = todos.filter(([, id]) => store.has('hide-' + id)); if (!todos.length) return;
   cont.append(el('h3', { textContent: 'Padres de la Iglesia' }), ...todos.filter(x => !ocultos.includes(x)).map(([d, id]) => tarjeta(comoPadre(d, id))));
   if (ocultos.length) cont.append(el('button', { className: 'link', textContent: 'Recuperar lo que borraste', onclick: () => { ocultos.forEach(([, id]) => guardar('hide-' + id, null)); pintarLados(); } }));
 }
@@ -342,9 +342,11 @@ function misal(cont) {
   if (fichas.length < 2) cont.append(el('p', { className: 'sinmisa', textContent: `No encontré un eco claro en ${fichas.length ? 'el ' + (fichas[0][2] === 'Misal nuevo' ? 'misal antiguo' : 'misal nuevo') : 'ninguno de los dos misales'}.` }));
   if (ocultos.length) cont.append(el('button', { className: 'link', textContent: 'Recuperar lo que borraste', onclick: () => { ocultos.forEach(([, id]) => guardar('hide-' + id, null)); pintarLados(); } }));
 }
+// El texto de un pasaje relacionado se busca recién cuando ella lo abre.
+function traerRef(d) { const p = el('p', { textContent: 'Buscando el pasaje…' }); Base.texto(d.pide).then(t => { d[2] = t; p.textContent = t; }, () => { p.textContent = 'No pude cargar este pasaje. Revisá la conexión y probá de nuevo.'; }); return p; }
 function pintarLados() {
   if (G.k() && sel && G.k() !== sel) G.cerrar(); else G.cerrarNota();
-  lado($('#refs'), 'r', L.refs, (d, id) => ({ id, titulo: d[1], ps: [d[2]], url: J + d[3] }), 'i');
+  lado($('#refs'), 'r', L.refs, (d, id) => ({ id, titulo: d[1], ps: [d.pide && !d[2] ? () => traerRef(d) : d[2]], url: J + d[3] }), 'i');
   lado($('#notas'), 'p', ancha.matches ? [] : L.padres, comoPadre, 'd'); misal($('#misal')); padres($('#padres'));
   if (ancha.matches && $('#notas').children.length === 1 && $('#notas > .cab')) $('#notas').replaceChildren();   // sin nada suyo de ese versículo, la columna derecha no muestra el recuadro con la cita
   const sola = !$('#notas').children.length; T.glosa($('#refs'), sel && `${L.id}_ri.${sel}`); T.glosa($('#notas'), sel && `${L.id}_rd.${sel}`); $('#notas').classList.toggle('sola', sola);
@@ -460,7 +462,8 @@ function ejecutar(op, k, b) {
   if (op === 'ir' && k === 'hablan') { B.cerrar(); $('#tabs [data-t=centro]').click(); return $('#hablan').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   if (op === 'ir') { B.cerrar(); abiertas.add(k); pintarCentro(); $('#tabs [data-t=centro]').click(); return $(`[data-ink="${L.id}_${k}"]`).scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   if (!listo) return avisar('Esperá a que carguen tus notas');
-  if (op === 'lectio') return abrir(LECTIOS.find(l => l.id === k));
+  if (op === 'lectio') return abrir(LM.buscar(k));
+  if (op === 'crear') return LM.formulario(); if (op === 'editarlectio') return LM.formulario(k);
   if (op === 'undo') return volverA(undo, redo);
   if (op === 'redo') return volverA(redo, undo);
   if (op === 'ci' && document.body.dataset.h === 'texto' && rango) op = 'c';
@@ -486,14 +489,14 @@ function ejecutar(op, k, b) {
   if (op === 'cambiar') { if (rango.length > 1) return avisar('Elegí palabras de un solo versículo'); $('#cambio').hidden = false; $('#ctx').hidden = true; $('#nueva').value = rango[0].t; $('#nueva').focus(); $('#nueva').select(); }
 }
 // ----- ventanitas -----
-function ventana(m, b) {
+function ventana(m, b, dentro) {
   const e = estiloAhora() || {}, p = T.pref(), w = p[T.lapiz()], dedo = B.llave('data-pref="dedo"', 'Escribir también con el dedo', p.dedo);
   if (m === 'pluma' || m === 'marca') return P.abrir(b);
+  if (m.startsWith('lectios')) { if (dentro && B.pop.querySelector('.indice')) { B.pop.innerHTML = LM.menu(m); return B.pop.scrollTo(0, 0); } return B.abrir(b, LM.menu(m)); }
   const grosor = P.grosor();
   const V = {
     mas: () => B.MENU.map(x => x ? B.fila(`data-op="pon" data-k="${x[0]}"`, x[1], x[2]) : '<hr>').join(''),
-    ir: () => L.lecturas.filter(l => !l.nota).map(l => B.fila(`data-op="ir" data-k="${l.id}"`, 'libro', l.nombre)).join('') + B.fila('data-op="ir" data-k="hablan"', 'pluma', '¿De qué me hablan estas lecturas?') + '<hr>' + B.fila('data-m="lectios"', 'paginas', 'Lectios anteriores'),
-    lectios: () => indice(),
+    ir: () => L.lecturas.filter(l => !l.nota).map(l => B.fila(`data-op="ir" data-k="${l.id}"`, 'libro', l.nombre)).join('') + B.fila('data-op="ir" data-k="hablan"', 'pluma', '¿De qué me hablan estas lecturas?') + '<hr>' + B.fila('data-m="lectios"', 'paginas', 'Todas las lectios'),
     audios: () => O.audios(), grosor: () => T.herr() === 'borra' ? P.tamGoma() : grosor,
     conf: () => P.configurar(),
     color: () => B.letras(e.c), fondo: () => B.fondos(e.h),
@@ -508,7 +511,7 @@ function ventana(m, b) {
 ['pointerdown', 'mousedown'].forEach(t => document.addEventListener(t, e => { if (e.target.closest('.ui button, .der button')) e.preventDefault(); }));
 document.addEventListener('click', e => {
   const b = e.target.closest(':is(.ui, .der) :is([data-op], [data-h], [data-m]), #titulo'); if (!b || b.nodeName === 'SPAN') return;
-  if (b.dataset.m) return ventana(b.dataset.m, b.closest('#pop') ? $('#titulo') : b);
+  if (b.dataset.m) return ventana(b.dataset.m, b.closest('#pop') ? $('#titulo') : b, !!b.closest('#pop'));
   if (b.dataset.h) { if (T.herr() === b.dataset.h) return ventana(b.dataset.h, b); B.cerrar(); return T.herramienta(b.dataset.h); }
   ejecutar(b.dataset.op, b.dataset.k, b);
 });
@@ -574,22 +577,27 @@ $('#tabs').onclick = e => { const t = e.target.dataset.t; if (!t) return; C?.abr
 
 // ---------- elegir la lectio ----------
 const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
-const fechaDe = l => l.cuando.split('-').reverse().join('/'), ULTIMA = 'lectio:pref-abierta';
-function indice() {                    // por fecha, con el nombre y el tiempo del domingo
-  const xs = [...LECTIOS].sort((a, b) => a.cuando < b.cuando ? 1 : -1), h = hoy(), parte = (t, ls) => ls.length ? `<p>${t}</p>` + ls.map(l => B.fila(`data-op="lectio" data-k="${l.id}"`, '', `<i>${fechaDe(l)}</i><b>${l.titulo}${l.sub ? ', ' + l.sub : ''}</b><small>Tiempo: ${l.tiempo.replace(/^Tiempo /, '')}</small>`, l.id === L.id)).join('') : '';
-  return '<div class="indice">' + parte('Próximo domingo', xs.filter(l => l.cuando > h).slice(-1)) + parte('Más adelante', xs.filter(l => l.cuando > h).reverse().slice(1)) + parte('Hoy', xs.filter(l => l.cuando === h)) + parte('Lectios anteriores', xs.filter(l => l.cuando < h)) + '</div>';
-}
+const fechaDe = l => l.cuando ? l.cuando.split('-').reverse().join('/') : l.anio ? 'Año ' + l.anio : '', ULTIMA = 'lectio:pref-abierta', deQue = () => [L.titulo, L.cuando.slice(0, 4) || (L.anio && 'año ' + L.anio)].filter(Boolean).join(', ');
 function cargarLectio(l) {
-  Object.assign(L, { bio: null, icono: null }, l); orig = {}; num = {}; lectDe = {};
+  Object.keys(L).forEach(k => delete L[k]); Object.assign(L, { bio: null, icono: null }, l); orig = {}; num = {}; lectDe = {};
   L.lecturas.forEach(x => (x.v || []).forEach(([k, n, t]) => { orig[k] = t; num[k] = n; lectDe[k] = x; }));
   abiertas.clear(); L.lecturas.forEach(x => x.abierta && abiertas.add(x.id)); desplegadas.clear();
   EDS.pi = 'pag-' + L.id + '-i'; EDS.pd = 'pag-' + L.id + '-d'; EDS.pc = 'pag-' + L.id + '-c'; sel = rango = null; undo = []; redo = []; varios.clear(); if ($('#varios')) $('#varios').hidden = true;
-  const [a, m, d] = L.cuando.split('-'); $('#titulo span').textContent = 'THELOS · ' + L.titulo; $('#dia').textContent = L.dia; $('#tit').textContent = L.titulo; $('#sub').textContent = L.sub; $('#sub').hidden = !L.sub;
+  $('#titulo span').textContent = 'THELOS · ' + L.titulo; $('#dia').textContent = L.dia; $('#tit').textContent = L.titulo; $('#sub').textContent = L.sub; $('#sub').hidden = !L.sub;
   $('#bio').hidden = !L.bio; $('#bio').textContent = (L.bio?.rotulo || 'Síntesis biográfica') + ' ›'; $('#tit').classList.toggle('bio', !!L.bio); const ic = $('#icono'); ic.hidden = !L.icono; if (L.icono) { const i = $('img', ic); i.src = L.icono[0]; i.alt = L.icono[1]; i.style.objectPosition = L.icono[4]; }
-  $('#cuando').textContent = `${L.tiempo} · Domingo ${+d} de ${new Date(a, m - 1, d).toLocaleDateString('es', { month: 'long' })}`;
+  const f = L.cuando && new Date(L.cuando + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', ...(L.propia || L.cuando.slice(0, 4) !== hoy().slice(0, 4) && L.auto ? { year: 'numeric' } : {}) });
+  $('#cuando').textContent = [L.tiempo === 'Solemnidades y fiestas' ? '' : L.tiempo, L.auto && L.anio ? 'Año ' + L.anio : '', f ? f[0].toUpperCase() + f.slice(1).replace(',', '') : ''].filter(Boolean).join(' · ');
 }
-function abrir(l) {
-  B.cerrar(); if (!l || l.id === L.id) return; if (O.grabando()) return avisar('Primero detené la grabación');
+// Las del calendario y las suyas se arman recién al abrirlas: la cita trae sus versículos, las dos traducciones y todo lo demás.
+let pideLectio = 0;
+async function abrir(l, otraVez) {
+  B.cerrar(); if (!l || l.id === L.id && !otraVez) return; if (O.grabando()) return avisar('Primero detené la grabación');
+  const yo = ++pideLectio;
+  if (!l.lecturas) {
+    const lento = setTimeout(() => estado('Armando la lectio…'), 250);
+    try { l = await Base.armar(l); } catch (e) { console.error(e); if (yo === pideLectio) avisar('No pude traer las lecturas. Revisá la conexión y probá de nuevo.'); return; } finally { clearTimeout(lento); if ($('#estado').textContent === 'Armando la lectio…') estado(col ? 'Guardado' : 'Guardado solo en este aparato'); }
+    if (yo !== pideLectio) return; if (!l.lecturas.length) return avisar('Esa lectio no tiene ninguna cita');
+  }
   document.activeElement?.blur(); vaciarEds(); T.soltar(); T.vaciar(); soltar(); G.cerrar();   // todo lo pendiente se guarda antes de cambiar
   cargarLectio(l); try { localStorage.setItem(ULTIMA, l.id); } catch {}
   C.olvidar(); T.lectio(L.id); grises(); pintar(); pintarUni(); ['main', '#izq', '#centro', '#der'].forEach(s => $(s).scrollTo(0, 0));
@@ -597,11 +605,14 @@ function abrir(l) {
 
 function guardarCita(titulo, t, v) {
   if (!listo) return avisar('Esperá a que carguen tus notas');
-  const id = 'card-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d = { lado: 'i', titulo, texto: t, v: v || sel, lectio: L.id, fecha: L.titulo + ', ' + L.cuando.slice(0, 4), en: Date.now() };
+  const id = 'card-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d = { lado: 'i', titulo, texto: t, v: v || sel, lectio: L.id, fecha: deQue(), en: Date.now() };
   recordar([['doc:' + id, null]]); guardar(id, d); pintarLados(); avisar('Guardado en tus referencias'); return true;
 }
 let ultima; try { ultima = localStorage.getItem(ULTIMA); } catch {}
-cargarLectio(LECTIOS.find(l => l.id === ultima) || LECTIOS.find(l => l.cuando >= hoy()) || LECTIOS.at(-1));
+const LM = Lectios({ $, el, store, guardar, avisar, fechaDe, L, abrir, listo: () => listo });
+// La última que abrió, o la que sigue. Si hay que armarla, mientras tanto se ve la más cercana de las hechas a mano.
+const primera = ultima?.startsWith('lectio-') ? null : LM.buscar(ultima) || LM.proxima();
+cargarLectio(primera?.lecturas ? primera : LECTIOS.find(l => l.cuando >= hoy()) || LECTIOS.at(-1));
 const G = Griego({ $, el, avisar, guardarCita, arriba: subirPaneles, enPanel, cambio: () => { if (!$('#palabra').firstChild) pintada(); $('#refs').classList.toggle('sigue', !!$('#palabra').firstChild); } });
 let S = null;    // lo de la hoja izquierda acompaña a su texto, ver sigue.js
 const O = Objetos({ cambio: () => S?.pedir(), oculto: k => !!S?.oculto(k), $, $$, el, store, guardar, recordar, avisar, zona, ver, L, T, vivos, foto, volcar: () => { vaciarEds(); T.vaciar(); }, ofrecer: ofrecerColumnas, listo: () => listo, col: () => colAudio, relojes, guardarEd, fijar: k => fijarAncho(k) });
@@ -613,5 +624,7 @@ P.iniciar({ avisar, recordar, listo: () => listo }, O);
 T.iniciar({ oculto: k => !!S?.oculto(k), alPintar: (k, b) => { O.pintar(k, b); P.alPintar(k); if (/_pi$/.test(k)) S?.pedir(); }, cosas: O, fondo: O.fondo, texto: anchoTexto, fijar: fijarAncho, ancho: k => Math.max(0, ...O.de(k).map(d => d.x + d.w)), ultimo: O.ultimo, aTexto: O.aTexto, espacio, editables, contexto: mostrarQue, $, $$, store, guardar, local, recordar, avisar, soltar, listo: () => listo, lectio: L.id });
 C = Columnas({ $, T });
 ancha.addEventListener?.('change', () => pintarLados());
-pintar(); pintarUni(); cargar();
+pintar(); pintarUni(); if (primera && !primera.lecturas) abrir(primera);
+cargar().then(() => { if (!primera && !pideLectio) abrir(LM.buscar(ultima) || LM.proxima()); });
+setTimeout(() => Base.base().then(() => { if (sel) pintarLados(); }, () => {}), 1200);   // con la Biblia a mano aparecen también las hojas de las lectios que no están abiertas
 }

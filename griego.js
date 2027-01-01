@@ -1,8 +1,7 @@
 // La palabra elegida en griego y latín, con los pasajes donde aparece. Los datos vienen de palabras.js y libros/, armados de antemano.
 const BIBLIA = {};
 const Griego = c => {
-  const { $, el, avisar, enPanel } = c, cargas = {}, caja = $('#palabra'); let ahora = null, mas = {}, pedido = 0;
-  const traer = f => cargas[f] ||= new Promise((ok, no) => { const s = el('script', { src: f, onload: ok, onerror: () => { delete cargas[f]; s.remove(); no(Error(f)); } }); document.head.append(s); });
+  const { $, el, avisar, enPanel } = c, traer = Base.traer, caja = $('#palabra'); let ahora = null, mas = {}, pedido = 0;
   // ----- pronunciación: reglas fijas sobre las letras griegas -----
   const LET = { α: 'a', β: 'b', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'ē', θ: 'th', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'x', ο: 'o', π: 'p', ρ: 'r', σ: 's', ς: 's', τ: 't', υ: 'y', φ: 'ph', χ: 'ch', ψ: 'ps', ω: 'ō' };
   const DEC = { ...LET, ζ: 'ds', η: 'e', υ: 'ü', φ: 'f', χ: 'j', ξ: 'ks', ω: 'o' }, VOC = 'αεηιουω';
@@ -32,7 +31,7 @@ const Griego = c => {
   // ----- la palabra -----
   async function elegir(k, a, b) {
     const lento = setTimeout(() => { caja.replaceChildren(el('p', { className: 'lead', textContent: 'Buscando la palabra…' })); c.arriba(); }, 300), yo = ++pedido;
-    try { await Promise.all([traer('palabras.js'), traer('lexico.js'), traer('matices.js').catch(() => {})]); } catch { clearTimeout(lento); pintar(); return avisar('No pude cargar el griego. Revisá la conexión y probá de nuevo.'); }
+    try { await Promise.all([traer('palabras.js'), traer('lexico.js'), traer('matices.js').catch(() => {})]); await Base.palabras(k, a, b); } catch { clearTimeout(lento); pintar(); return avisar('No pude cargar el griego. Revisá la conexión y probá de nuevo.'); }
     clearTimeout(lento); if (yo !== pedido) return; const us = PALABRAS.al[k]; if (!us) return pintar(); let i = 0; const dentro = [];
     us.forEach((u, n) => { if (i < b && i + u[0].length > a) dentro.push(n); i += u[0].length + 1; });
     const id = k + ':' + dentro; if (!dentro.length) return pintar(); if (ahora?.id === id) return caja.querySelector('.pal') ? c.arriba() : pintar(); ahora = { id, k, us: dentro, abierta: dentro.length === 1 ? dentro[0] : -1 }; mas = {}; pintar(); c.arriba();
@@ -54,7 +53,7 @@ const Griego = c => {
     else d.append(el('p', { className: 'es', textContent: solo }));
     if (gr) { const g = gr.replace(/[.,;·—]/g, ''); d.append(el('p', { className: 'gr grande', textContent: g, lang: 'grc' }), el('p', { className: 'pron' }, el('i', { textContent: g.split(' ').map(w => decir(w)).join(' ') }), ' · se lee «' + g.split(' ').map(w => decir(w, true)).join(' ') + '»')); const o = oir(g); if (o) d.append(o); }
     d.append(la ? el('p', { className: 'la' }, el('small', { textContent: 'Latín ' }), el('b', { textContent: la.toLowerCase() === la ? la : la[0].toLowerCase() + la.slice(1), lang: 'la' }), ' · se lee «' + latin(la) + '»') : el('p', { className: 'la', textContent: 'El latín no tiene una palabra aparte acá.' }));
-    const an = MM()?.morf[ahora.k]?.[n]; if (an?.some(Boolean)) d.append(el('p', { className: 'gram' }, el('small', { textContent: 'Gramática ' }), an.filter(Boolean).join(' · ')));
+    const an = MM()?.morf[ahora.k]?.[n] || BASE.morf?.[ahora.k]?.[n]; if (an?.some(Boolean)) d.append(el('p', { className: 'gram' }, el('small', { textContent: 'Gramática ' }), an.filter(Boolean).join(' · ')));
     if (nota) d.append(el('p', { className: 'nota', textContent: nota }));
     ps.forEach(([f, L]) => {
       const [num, formas] = PALABRAS.lemas[L], nt = [...new Set(formas[f] || [])], [nat, at] = PALABRAS.at[f] || [0, []], otras = Object.entries(formas).filter(([q]) => q !== f).flatMap(([q, rs]) => rs.map(r => [r, q])).sort((x, y) => x[0] - y[0]);
@@ -62,10 +61,11 @@ const Griego = c => {
       const cabeza = L.replace(/ \(.*/, ''); if (norma(cabeza) !== f) d.append(el('p', { className: 'viene' }, 'Es una forma de ', el('span', { className: 'gr', textContent: cabeza }), ' (' + decir(cabeza) + ')'));
       const lx = LEXICO.g[L]; if (lx) d.append(resumen(L, cabeza, lx)); else if (num) d.append(hub(num));
       const vt = lista(f + 'at', 'En el Antiguo Testamento griego', nat, at.map(r => [r, f]), nat > at.length ? 'Son demasiadas para listarlas.' : ''), nv = lista(f + 'nt', 'En el Nuevo Testamento', (formas[f] || []).length, nt.map(r => [r, f]));
-      d.append(el('h4', { textContent: 'Esta misma forma' }), ...(/^(sal|eclo|is|dt|1sam|job)/.test(ahora.k) ? [vt, nv] : [nv, vt]), el('h4', { textContent: 'La misma palabra en otras formas' }), lista(f + 'ot', 'En el Nuevo Testamento', otras.length, otras));
+      d.append(el('h4', { textContent: 'Esta misma forma' }), ...(/^(sal|eclo|is|dt|1sam|job)/.test(ahora.k) ? [vt, nv] : [nv, vt]), el('h4', { textContent: 'La misma palabra en otras formas' }), lista(f + 'ot', 'En el Nuevo Testamento', otras.length, otras)); const oa = Base.otrasAT(L, f); if (oa) d.append(lista(f + 'atot', 'En el Antiguo Testamento griego', oa.n, oa.refs));
     });
     if (la) d.append(...la.split(' ').map(enLatin).filter(Boolean));
     const m = matiz(ahora.k, n); if (m) d.append(m);
+    if (Base.auto(ahora.k)) d.append(el('small', { className: 'solo', textContent: 'Unida con el griego y el latín de forma automática: acierta casi siempre, pero no la revisó nadie palabra por palabra.' }));
     return d;
   }
   // ----- matices: la misma palabra en otros versículos del Prólogo de Juan, con su griego, su gramática y su latín -----
@@ -112,7 +112,7 @@ const Griego = c => {
   }
   function enLatin(w) {
     const k = w.toLowerCase().replace(/[^\p{L}]/gu, ''), x = LEXICO.l[k]; if (!x) return null; const [lema, glosa, etim] = LEXICO.ll[x[0]];
-    return el('div', { className: 'lex' }, el('h4', {}, 'En latín: ', el('span', { lang: 'la', textContent: k })), el('p', { className: 'glosa' }, el('span', { lang: 'la', textContent: lema }), ': ' + glosa),
+    return el('div', { className: 'lex' }, el('h4', {}, 'En latín: ', el('span', { lang: 'la', textContent: k })), el('p', { className: 'glosa' }, el('span', { lang: 'la', textContent: lema }), glosa ? ': ' + glosa : ''),
       el('p', {}, el('b', { textContent: 'Etimología: ' }), etim || 'palabra latina primitiva'), lista(k + 'la', 'Esta misma forma en la Vulgata', x[1], x[2].map(r => [r, 'la:' + k]), x[1] && !x[2].length ? 'Son demasiadas para listarlas.' : ''));
   }
   function lista(id, tit, total, xs, aviso) {
