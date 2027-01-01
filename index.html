@@ -62,6 +62,8 @@ span[data-h]{background:var(--marca);border-radius:3px}
 #barra .f1{display:flex;align-items:center;gap:8px;padding:2px 8px 2px 18px}
 #titulo{flex:0 1 auto;margin-right:auto;display:flex;align-items:center;gap:4px;min-height:44px;font:600 20px/1.2 var(--serif)}#titulo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#titulo .marca{flex:none;width:28px;height:28px;margin-right:5px;border-radius:7px;box-shadow:0 0 0 1px #0002}#titulo svg{width:20px!important;height:20px!important;color:var(--blue)}
 .indice .op{padding:8px 16px!important}.indice .op>span{display:grid;grid-template-columns:auto 1fr;column-gap:16px;text-align:left}.indice i{font:400 15px/1.5 "Source Sans 3",sans-serif;color:var(--soft);grid-row:span 2;font-variant-numeric:tabular-nums}.indice b{font:600 17px/1.3 var(--serif)}.indice small{font-size:14px;color:var(--soft)}
+.indice>.op[data-m]>span{grid-template-columns:1fr}.indice{min-width:min(340px,calc(100vw - 38px))}.indice [data-volver]{min-height:44px!important;color:var(--blue)}.indice>.op[data-op=crear]>span{display:block}.indice>.op[data-op=crear]{color:var(--blue);gap:12px!important}.suya{display:flex;align-items:center}.suya>.op:first-child{flex:1;min-width:0!important}#pop .suya>.op:last-child{width:auto;min-width:0;padding:0 14px!important;font-size:15px;color:var(--blue)}.suya small{overflow-wrap:anywhere}
+#crear{position:fixed;inset:0;z-index:40;background:rgba(30,18,10,.42);overflow-y:auto;padding:max(16px,5vh) 12px;display:grid;justify-items:center;align-items:start}#crear[hidden]{display:none}#crear form{width:min(560px,100%);background:var(--card);border-radius:24px;padding:22px;box-shadow:0 18px 60px rgba(40,20,10,.35)}#crear h2{font:600 26px/1.2 var(--serif);margin:0}#crear .cab{display:flex;align-items:center;justify-content:space-between}#crear .cab .x{width:44px;height:44px;margin:-6px -8px -6px 0;font-size:22px;color:var(--soft)}#crear form>p{margin:6px 0 16px;color:var(--soft);font-size:16px}#crear .campo{display:grid;grid-template-columns:138px 1fr;align-items:center;column-gap:12px;margin-bottom:10px}#crear label{font-size:16px}#crear small{grid-column:2;font-size:14px;line-height:1.4;color:var(--soft);padding:3px 2px 0;min-height:22px}#crear small .link{min-height:32px;padding:0 4px}#crear .mal{color:var(--blue)!important}#crear #cr-mal{margin:0;min-height:22px}#crear .pie{display:flex;justify-content:flex-end;gap:12px;align-items:center;margin-top:10px}#crear .pie .link{margin-right:auto}@media(max-width:520px){#crear .campo{grid-template-columns:1fr}#crear small{grid-column:1}}
 #estado{margin:0 6px 0 0;white-space:nowrap}
 .der{display:flex;justify-content:flex-end;align-items:center;flex:none}
 .der>button,.f2>button,#abajo>button{height:44px;min-width:44px;border-radius:50%;display:grid;place-items:center;padding:0;flex:none}
@@ -296,6 +298,7 @@ form label{font-size:14px;font-weight:600}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="arcoiris" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="150" y2="90" spreadMethod="reflect"><stop offset="0" stop-color="#e0a100"/><stop offset=".35" stop-color="#2f9e44"/><stop offset=".7" stop-color="#1c7ed6"/><stop offset="1" stop-color="#9c36b5"/></linearGradient></defs></svg>
 <canvas id="lienzo" aria-hidden="true"></canvas><svg id="vivo" aria-hidden="true"><g class="ink2"/></svg>
 <svg id="lazo" aria-hidden="true"><path/></svg><div id="goma" hidden></div>
+<div id="crear" hidden role="dialog" aria-modal="true" aria-label="Crear mi lectio"></div>
 <div id="aviso" hidden role="status"><span></span><button>Deshacer</button></div>
 <script src="aparato.js"></script>
 <script src="datos.js"></script>
@@ -306,10 +309,13 @@ form label{font-size:14px;font-weight:600}
 <script src="tinta.js"></script>
 <script src="lapices.js"></script>
 <script src="atlas.js"></script>
+<script src="ciclo.js"></script>
+<script src="base.js"></script>
 <script src="griego.js"></script>
 <script src="objetos.js"></script>
 <script src="columnas.js"></script>
 <script src="sigue.js"></script>
+<script src="lectios.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
