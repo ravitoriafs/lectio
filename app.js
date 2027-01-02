@@ -332,14 +332,15 @@ function padres(cont) {
   if (ocultos.length) cont.append(el('button', { className: 'link', textContent: 'Recuperar lo que borraste', onclick: () => { ocultos.forEach(([, id]) => guardar('hide-' + id, null)); pintarLados(); } }));
 }
 // Lo que el Misal Romano (prefacios, oraciones, antífonas) toma del versículo marcado (misal.js). Primero y grande el texto, con las palabras del eco resaltadas; la referencia va chica abajo.
+// Lo del misal nuevo que repite lo del antiguo viene marcado con un 2 y no se muestra: manda el antiguo.
 const MISALES = [[1, 'Misal antiguo', '1962'], [0, 'Misal nuevo', 'Pablo VI']];
 function misal(cont) {
   cont.replaceChildren(); if (!sel) return;
-  const todo = MISAL[sel] || [], eco = t => t.split('*').map((x, i) => i % 2 ? el('em', { textContent: x }) : x);
+  const dicho = MISAL[sel] || [], todo = dicho.filter(e => e[1] !== 2), eco = t => t.split('*').map((x, i) => i % 2 ? el('em', { textContent: x }) : x);
   const texto = e => { const [, cita, donde, es, la] = e; return el('div', { className: 'misa' }, el('p', {}, ...eco(es)), e[0] && la ? el('p', { className: 'lat', lang: 'la' }, ...eco(la)) : '', el('button', { className: 'dela', onclick: () => Misa.ver(e) }, el('small', { textContent: (cita ? 'Cita · ' : 'Eco · ') + donde }), el('span', { textContent: Misa.boton(e) }))); };
   const fichas = MISALES.map(([m, t, sub]) => [todo.filter(e => e[0] === m), 'misal-' + m + '-' + sel, t, sub]).filter(x => x[0].length), ocultos = fichas.filter(x => store.has('hide-' + x[1]));
   cont.append(el('h3', { textContent: 'Eco en el Misal Romano' }), ...fichas.filter(x => !ocultos.includes(x)).map(([es, id, titulo, sub]) => tarjeta({ id, titulo, sub, ps: es.map(texto), fija: true })));
-  if (fichas.length < 2) cont.append(el('p', { className: 'sinmisa', textContent: `No encontré un eco claro en ${fichas.length ? 'el ' + (fichas[0][2] === 'Misal nuevo' ? 'misal antiguo' : 'misal nuevo') : 'ninguno de los dos misales'}.` }));
+  if (fichas.length < 2) cont.append(el('p', { className: 'sinmisa', textContent: todo.length < dicho.length ? 'El misal nuevo repite lo mismo.' : `No encontré un eco claro en ${fichas.length ? 'el ' + (fichas[0][2] === 'Misal nuevo' ? 'misal antiguo' : 'misal nuevo') : 'ninguno de los dos misales'}.` }));
   if (ocultos.length) cont.append(el('button', { className: 'link', textContent: 'Recuperar lo que borraste', onclick: () => { ocultos.forEach(([, id]) => guardar('hide-' + id, null)); pintarLados(); } }));
 }
 // El texto de un pasaje relacionado se busca recién cuando ella lo abre.
