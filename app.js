@@ -336,7 +336,7 @@ const MISALES = [[1, 'Misal antiguo', '1962'], [0, 'Misal nuevo', 'Pablo VI']];
 function misal(cont) {
   cont.replaceChildren(); if (!sel) return;
   const todo = MISAL[sel] || [], eco = t => t.split('*').map((x, i) => i % 2 ? el('em', { textContent: x }) : x);
-  const texto = ([, cita, donde, es, la]) => el('div', { className: 'misa' }, el('p', {}, ...eco(es)), la ? el('p', { className: 'lat', lang: 'la' }, ...eco(la)) : '', el('small', { textContent: (cita ? 'Cita · ' : 'Eco · ') + donde }));
+  const texto = e => { const [, cita, donde, es, la] = e; return el('div', { className: 'misa' }, el('p', {}, ...eco(es)), e[0] && la ? el('p', { className: 'lat', lang: 'la' }, ...eco(la)) : '', el('button', { className: 'dela', onclick: () => Misa.ver(e) }, el('small', { textContent: (cita ? 'Cita · ' : 'Eco · ') + donde }), el('span', { textContent: Misa.boton(e) }))); };
   const fichas = MISALES.map(([m, t, sub]) => [todo.filter(e => e[0] === m), 'misal-' + m + '-' + sel, t, sub]).filter(x => x[0].length), ocultos = fichas.filter(x => store.has('hide-' + x[1]));
   cont.append(el('h3', { textContent: 'Eco en el Misal Romano' }), ...fichas.filter(x => !ocultos.includes(x)).map(([es, id, titulo, sub]) => tarjeta({ id, titulo, sub, ps: es.map(texto), fija: true })));
   if (fichas.length < 2) cont.append(el('p', { className: 'sinmisa', textContent: `No encontré un eco claro en ${fichas.length ? 'el ' + (fichas[0][2] === 'Misal nuevo' ? 'misal antiguo' : 'misal nuevo') : 'ninguno de los dos misales'}.` }));
